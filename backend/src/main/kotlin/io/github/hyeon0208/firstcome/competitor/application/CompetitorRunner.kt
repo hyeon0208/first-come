@@ -2,6 +2,7 @@ package io.github.hyeon0208.firstcome.competitor.application
 
 import io.github.hyeon0208.firstcome.competitor.domain.CompetitorPlan
 import io.github.hyeon0208.firstcome.competitor.domain.CompetitorPlanner
+import io.github.hyeon0208.firstcome.competitor.domain.QuitStage
 import io.github.hyeon0208.firstcome.competitor.domain.SeatPicker
 import io.github.hyeon0208.firstcome.performance.PerformanceCreated
 import io.github.hyeon0208.firstcome.performance.PerformanceEnded
@@ -55,7 +56,7 @@ class CompetitorRunner(
             return
         }
         val setting = competitorProperties.settingOf(event.difficulty)
-        val plans = CompetitorPlanner.plan(event.seed, setting.count, setting.arrivalWindow, bookingProperties.maxSeats)
+        val plans = CompetitorPlanner.plan(event.seed, setting.count, setting.arrivalWindow, bookingProperties.maxSeats, setting.quitRate)
         val run = CompetitorRun(event.performanceId, SeatPicker(showReadService.getSeats(event.showId)))
         runs[event.performanceId] = run
         val untilOpen = Duration.between(LocalDateTime.now(clock), event.openAt)
@@ -90,6 +91,7 @@ class CompetitorRunner(
     }
 
     // 가상 경쟁자 한 명의 예매. 좌석을 눌러 거절당하면 다른 좌석을 고르고, 하나라도 잡았으면 결제까지 간다.
+    // 결제 전에 그만두기로 정해진 경쟁자는 그 단계에서 멈춰 좌석을 놓고 떠난다.
     private fun act(run: CompetitorRun, plan: CompetitorPlan) {
         try {
             if (run.isStopped) {
@@ -97,14 +99,26 @@ class CompetitorRunner(
             }
             val random = Random(plan.pickSeed)
             performanceSeatWriteService.join(run.performanceId, plan.participantNo)
-            val selected = pressSeats(run, plan, random)
+            val selected = findSeats(run, plan, random)
             if (selected.isEmpty() || run.isStopped) {
+                return
+            }
+            if (plan.quitStage == QuitStage.AFTER_PRESELECT) {
+                quit(run, random, selected) { performanceSeatWriteService.unpreselectAll(run.performanceId, plan.participantNo) }
                 return
             }
             if (!performanceSeatWriteService.hold(run.performanceId, plan.participantNo).isHeld) {
                 return
             }
+            if (plan.quitStage == QuitStage.AFTER_HOLD) {
+                quit(run, random, selected) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) }
+                return
+            }
             pause(random, competitorProperties.checkoutDelayMin, competitorProperties.checkoutDelayMax)
+            if (plan.quitStage == QuitStage.BEFORE_PAYMENT) {
+                quit(run, random, selected) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) }
+                return
+            }
             if (!run.isStopped) {
                 reservationFacade.reserve(run.performanceId, plan.participantNo, "competitor-${plan.participantNo}")
             }
@@ -120,12 +134,35 @@ class CompetitorRunner(
         }
     }
 
+    // 그 단계에 얼마간 머문 뒤 쥔 좌석을 바로 놓고 떠난다. 다시 오지 않는다.
+    // 놓은 좌석은 가상 경쟁자들이 아는 좌석 상태에서도 뺀다(새로 들어온 경쟁자가 받는 좌석 상태에는 선택 가능으로 나온다).
+    private fun quit(run: CompetitorRun, random: Random, selected: List<SeatResponse>, release: () -> Unit) {
+        pause(random, competitorProperties.quitDelayMin, competitorProperties.quitDelayMax)
+        if (run.isStopped) {
+            return
+        }
+        release()
+        run.takenSeatIds -= selected.map { it.seatId }.toSet()
+    }
+
+    // 좌석을 고른다. 한 장도 잡지 못하면 자기 좌석 선택 시간 동안 일정 간격으로 좌석을 다시 보며 풀린 좌석을 노린다.
+    private fun findSeats(run: CompetitorRun, plan: CompetitorPlan, random: Random): List<SeatResponse> {
+        val giveUpAtNanos = System.nanoTime() + bookingProperties.seatSelectionDuration.toNanos()
+        var selected = pressSeats(run, plan, random)
+        while (selected.isEmpty() && !run.isStopped && System.nanoTime() < giveUpAtNanos) {
+            Thread.sleep(competitorProperties.refreshInterval.toMillis())
+            selected = pressSeats(run, plan, random)
+        }
+        return selected
+    }
+
+    // 원하는 매수만큼 좌석을 누른다. 거절이 5번 쌓이면 더 찾지 않고 그때까지 잡은 좌석으로 간다.
     private fun pressSeats(run: CompetitorRun, plan: CompetitorPlan, random: Random): List<SeatResponse> {
         val selected = mutableListOf<SeatResponse>()
         var rejections = 0
         while (selected.size < plan.wantedSeats && rejections < MAX_REJECTIONS && !run.isStopped) {
-            // 남은 좌석이 없다고 알고 있으면 좌석 상태를 새로 받는다(사용자가 새로고침을 누르는 것과 같다).
-            // 그사이 누군가 놓은 좌석이 있으면 그 좌석을 노리고, 정말 매진이면 그만둔다.
+            // 남은 좌석이 없다고 알고 있으면 좌석 상태를 새로 받는다(사용자의 화면이 좌석 상태를 다시 받는 것과 같다).
+            // 그사이 누군가 놓은 좌석이 있으면 그 좌석을 노리고, 없으면 그만둔다.
             val seat = run.seatPicker.pick(random, run.takenSeatIds, selected)
                 ?: refreshAndPick(run, plan, random, selected)
                 ?: break
@@ -142,11 +179,10 @@ class CompetitorRunner(
     }
 
     private fun refreshAndPick(run: CompetitorRun, plan: CompetitorPlan, random: Random, selected: List<SeatResponse>): SeatResponse? {
-        val statuses = performanceSeatReadService.getSeatStatuses(run.performanceId, plan.participantNo)
-        if (statuses.soldOut) {
-            return null
+        run.refreshTakenSeats {
+            val statuses = performanceSeatReadService.getSeatStatuses(run.performanceId, plan.participantNo)
+            statuses.unavailableSeatIds + statuses.mySeatIds
         }
-        run.replaceTakenSeats(statuses.unavailableSeatIds + statuses.mySeatIds)
         return run.seatPicker.pick(random, run.takenSeatIds, selected)
     }
 

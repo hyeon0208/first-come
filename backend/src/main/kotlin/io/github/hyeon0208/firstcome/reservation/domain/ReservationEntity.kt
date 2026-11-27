@@ -51,6 +51,10 @@ class ReservationEntity(
     var confirmedAt: LocalDateTime? = null
         protected set
 
+    // 결제 서버에 보낸 취소가 성공한 시각
+    var paymentCancelledAt: LocalDateTime? = null
+        protected set
+
     init {
         requireRule(idempotencyKey.length in 1..IDEMPOTENCY_KEY_MAX_LENGTH) { "멱등 키는 1~${IDEMPOTENCY_KEY_MAX_LENGTH}자여야 합니다." }
         requireRule(ticketAmount >= 0 && feeAmount >= 0) { "금액은 0원 이상이어야 합니다." }
@@ -75,6 +79,11 @@ class ReservationEntity(
         check(status == ReservationStatus.PENDING) { "결제 대기 상태의 예매만 실패로 바꿀 수 있습니다. reservationId=$id status=$status" }
         status = ReservationStatus.FAILED
         this.paymentTransactionId = paymentTransactionId
+    }
+
+    fun markPaymentCancelled(now: LocalDateTime) {
+        check(status != ReservationStatus.CONFIRMED) { "확정된 예매의 결제를 취소로 표시할 수 없습니다. reservationId=$id" }
+        paymentCancelledAt = paymentCancelledAt ?: now
     }
 
     companion object {

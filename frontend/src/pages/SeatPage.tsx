@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { stepPath, useBooking } from '../features/booking-shell'
 import { PricePanel } from '../features/price'
-import { SeatMap, SelectedSeatList, useSeatSelection } from '../features/seat-map'
+import { SeatMap, seatDialog, SelectedSeatList, useSeatSelection } from '../features/seat-map'
 import { api } from '../shared/api/endpoints'
 import type { Seat, SeatGrade } from '../shared/api/types'
 import { useMediaQuery } from '../shared/hooks/useMediaQuery'
@@ -34,6 +34,8 @@ export function SeatPage() {
   // 경고를 띄운 가선점(끝나는 시각으로 구분한다). 그 가선점이 끝나거나 바뀌면 경고도 사라진다.
   const [warningFor, setWarningFor] = useState<number | null>(null)
   const warnedFor = useRef<number | null>(null)
+  // 이미 잡힌 좌석, 일부를 못 잡음(규칙 19)은 토스트가 아니라 대화상자로 알린다.
+  const [alertMessage, setAlertMessage] = useState<string | null>(null)
 
   const selection = useSeatSelection({
     runId,
@@ -43,9 +45,17 @@ export function SeatPage() {
     notify: booking.notify,
     reportError: booking.reportError,
     onSoldOut: booking.showSoldOut,
+    alert: setAlertMessage,
+    // 매진·시간 종료 같은 안내가 떠 있으면 회차가 끝났으므로 다시 받지 않는다.
+    isPolling: state.phase === 'SELECTING' && !isPriceStep && !booking.hasNotice,
   })
 
   const mySeatIds = useMemo(() => new Set(state.mySeatIds), [state.mySeatIds])
+  const dialog = seatDialog({
+    hasShellNotice: booking.hasNotice,
+    hasAlert: alertMessage !== null,
+    isWarningDue: warningFor !== null && warningFor === clock.preselectEndsAt && !isPriceStep && state.mySeatIds.length > 0,
+  })
   const mySeats = useMemo(() => seats.filter((seat) => mySeatIds.has(seat.seatId)), [seats, mySeatIds])
 
   // 첫 좌석을 누른 뒤 5분(2분 남음)에 경고한다. 가선점마다 한 번만 띄운다.
@@ -72,7 +82,7 @@ export function SeatPage() {
       const result = await api.hold(runId)
       booking.applyState(result.state)
       if (result.unselectableSeatIds.length > 0) {
-        booking.notify(MESSAGES.seat.partlyTaken)
+        setAlertMessage(MESSAGES.seat.partlyTaken)
       } else {
         booking.notify(MESSAGES.payTimeLeft(7))
         booking.go('price')
@@ -99,8 +109,8 @@ export function SeatPage() {
   ) : (
     <VStack gap={4} height="100%">
       <HStack justify="between" align="center">
-        <Heading level={2}>{`선택 좌석 ${mySeats.length}`}</Heading>
-        <Button label={MESSAGES.buttons.clearAll} variant="ghost" isDisabled={mySeats.length === 0} onClick={selection.clearAll} />
+        <Heading level={3}>{`선택 좌석 ${mySeats.length}`}</Heading>
+        <Button label={MESSAGES.buttons.clearAll} variant="ghost" size="sm" isDisabled={mySeats.length === 0} onClick={selection.clearAll} />
       </HStack>
       <SelectedSeatList seats={mySeats} isDisabled={selection.pendingSeatId !== null} onRemove={(seat: Seat) => selection.pressSeat(seat)} />
       <Button label={MESSAGES.buttons.selectDone} variant="primary" size="lg" isDisabled={mySeats.length === 0} isLoading={isHolding} onClick={hold} />
@@ -156,10 +166,15 @@ export function SeatPage() {
         </VStack>
       )}
       <NoticeDialog
-        isOpen={warningFor !== null && warningFor === clock.preselectEndsAt && !isPriceStep && mySeats.length > 0}
+        isOpen={dialog === 'preselectWarning'}
         title={MESSAGES.preselectWarning.title}
         lines={[MESSAGES.preselectWarning.description]}
         actions={[{ label: MESSAGES.preselectWarning.action, onClick: hold }]}
+      />
+      <NoticeDialog
+        isOpen={dialog === 'alert'}
+        title={alertMessage ?? ''}
+        actions={[{ label: MESSAGES.buttons.confirm, onClick: () => setAlertMessage(null) }]}
       />
     </>
   )

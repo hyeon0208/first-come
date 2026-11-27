@@ -34,6 +34,6 @@ class DatabaseCleaner(
             }
 
     companion object {
-        private val KEPT_TABLES = setOf("flyway_schema_history", "venues", "seats", "shows", "show_seat_prices")
+        private val KEPT_TABLES = setOf("flyway_schema_history", "venues", "seats", "shows", "show_seat_prices", "performance_creation_lock")
     }
 }

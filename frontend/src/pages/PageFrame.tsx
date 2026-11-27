@@ -5,7 +5,7 @@ import { useSession } from '../features/session'
 import { AppHeader } from '../shared/ui/AppHeader'
 
 // 일반 화면의 틀: 머리와 가운데 내용.
-export function PageFrame({ children, contentWidth = 1120 }: { children: ReactNode; contentWidth?: number }) {
+export function PageFrame({ children, contentWidth = 1240 }: { children: ReactNode; contentWidth?: number }) {
   const navigate = useNavigate()
   const { session } = useSession()
   const nickname = session.status === 'ready' ? (session.user?.nickname ?? null) : null

@@ -49,9 +49,9 @@ export function CountdownTimer({
 
   return (
     <HStack gap={1} align="center">
-      <Text color="secondary">{label}</Text>
+      <Text color="secondary" size="sm">{label}</Text>
       <span aria-hidden="true">
-        <Text weight="bold" hasTabularNumbers color={remaining < LAST_MINUTE_MS ? 'inherit' : 'accent'}>
+        <Text weight="bold" size="xl" hasTabularNumbers color={remaining < LAST_MINUTE_MS ? 'inherit' : 'accent'}>
           <span style={remaining < LAST_MINUTE_MS ? { color: 'var(--color-text-error)' } : undefined}>{formatRemaining(remaining)}</span>
         </Text>
       </span>

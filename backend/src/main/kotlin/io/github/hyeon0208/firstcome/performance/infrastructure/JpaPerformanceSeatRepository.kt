@@ -18,17 +18,10 @@ interface JpaPerformanceSeatRepository : JpaRepository<PerformanceSeatEntity, Lo
 
     fun existsByPerformanceIdAndParticipantNoAndStatus(performanceId: Long, participantNo: Int, status: PerformanceSeatStatus): Boolean
 
-    // 아무도 가져가지 않은 좌석 수. 0이면 매진이다.
-    @Query(
-        """
-        select count(s) from PerformanceSeatEntity s
-        where s.performanceId = :performanceId
-          and (s.status = AVAILABLE or (s.status in (PRESELECTED, HELD) and s.expiresAt < :now))
-        """,
-    )
-    fun countAvailable(performanceId: Long, now: LocalDateTime): Long
+    // 예매 완료가 아닌 좌석이 하나라도 있는가. 없으면 매진이다(누가 쥐고 있는 좌석은 풀릴 수 있어 매진이 아니다).
+    fun existsByPerformanceIdAndStatusNot(performanceId: Long, status: PerformanceSeatStatus): Boolean
 
-    // 가선점: 선택 가능이거나 만료된 가선점·선점일 때만 가져간다.
+    // 가선점: 선택 가능이거나 만료된 가선점·선점일 때만 가져간다. 끝난 회차에 늦게 닿은 요청(가상 경쟁자)은 바꾸지 않는다.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """
@@ -36,6 +29,7 @@ interface JpaPerformanceSeatRepository : JpaRepository<PerformanceSeatEntity, Lo
         set s.status = PRESELECTED, s.participantNo = :participantNo, s.expiresAt = :expiresAt, s.updatedAt = :now
         where s.performanceId = :performanceId and s.seatId = :seatId
           and (s.status = AVAILABLE or (s.status in (PRESELECTED, HELD) and s.expiresAt < :now))
+          and exists (select 1 from PerformanceEntity p where p.id = :performanceId and p.status = ACTIVE)
         """,
     )
     fun preselect(performanceId: Long, seatId: Long, participantNo: Int, expiresAt: LocalDateTime, now: LocalDateTime): Int
@@ -71,13 +65,14 @@ interface JpaPerformanceSeatRepository : JpaRepository<PerformanceSeatEntity, Lo
     )
     fun releaseLapsedPreselects(performanceId: Long, participantNo: Int, now: LocalDateTime): Int
 
-    // 선점: 만료되지 않은 내 가선점 좌석 전체를 한 번에 바꾼다.
+    // 선점: 만료되지 않은 내 가선점 좌석 전체를 한 번에 바꾼다. 끝난 회차에서는 바꾸지 않는다.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """
         update PerformanceSeatEntity s
         set s.status = HELD, s.expiresAt = :holdExpiresAt, s.updatedAt = :now
         where s.performanceId = :performanceId and s.participantNo = :participantNo and s.status = PRESELECTED and s.expiresAt >= :now
+          and exists (select 1 from PerformanceEntity p where p.id = :performanceId and p.status = ACTIVE)
         """,
     )
     fun hold(performanceId: Long, participantNo: Int, holdExpiresAt: LocalDateTime, now: LocalDateTime): Int

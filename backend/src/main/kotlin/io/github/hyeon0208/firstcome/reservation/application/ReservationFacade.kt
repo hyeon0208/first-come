@@ -2,6 +2,7 @@ package io.github.hyeon0208.firstcome.reservation.application
 
 import io.github.hyeon0208.firstcome.performance.ParticipantNo
 import io.github.hyeon0208.firstcome.performance.application.BookingFacade
+import io.github.hyeon0208.firstcome.performance.application.PerformanceWriteService
 import io.github.hyeon0208.firstcome.reservation.application.dto.PendingReservation
 import io.github.hyeon0208.firstcome.reservation.application.dto.ReservationResponse
 import io.github.hyeon0208.firstcome.reservation.application.dto.ReservationStart
@@ -19,6 +20,7 @@ class ReservationFacade(
     private val reservationWriteService: ReservationWriteService,
     private val reservationReadService: ReservationReadService,
     private val bookingFacade: BookingFacade,
+    private val performanceWriteService: PerformanceWriteService,
     private val paymentClient: PaymentClient,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -45,7 +47,18 @@ class ReservationFacade(
             if (failIfStillPending(pending, approval.transactionId, timedOut)) cancelPayment(pending)
             throw exception
         }
+        endIfSoldOut(pending)
         return reservationReadService.getReservation(pending.reservationId)
+    }
+
+    // 방금 확정한 좌석이 마지막 좌석이었으면 회차를 매진으로 끝낸다. 실패해도 예매는 이미 확정됐으므로 예외를 올리지 않는다
+    // (사용자가 다음에 좌석 상태를 받을 때 끝난다).
+    private fun endIfSoldOut(pending: PendingReservation) {
+        try {
+            performanceWriteService.endIfSoldOut(pending.performanceId)
+        } catch (exception: Exception) {
+            logger.error("매진 확인 실패 performanceId={}", pending.performanceId, exception)
+        }
     }
 
     private fun pay(pending: PendingReservation): PaymentApproval =
@@ -70,10 +83,20 @@ class ReservationFacade(
             false
         }
 
+    // 취소 성공을 남긴다. 남기지 못해도 결제 대사가 같은 예매에 취소를 한 번 더 보낼 뿐이다(취소는 몇 번 보내도 같다).
+    private fun markPaymentCancelled(pending: PendingReservation) {
+        try {
+            reservationWriteService.markPaymentCancelled(pending.reservationId)
+        } catch (exception: Exception) {
+            logger.error("결제 취소 기록 실패 reservationId={}", pending.reservationId, exception)
+        }
+    }
+
     private fun cancelPayment(pending: PendingReservation): Boolean =
         try {
             paymentClient.cancel(pending.reservationId)
             logger.warn("예매를 확정하지 못해 결제를 취소함 reservationId={}", pending.reservationId)
+            markPaymentCancelled(pending)
             true
         } catch (exception: Exception) {
             logger.error("결제 취소 실패, 환불 필요 reservationId={}", pending.reservationId, exception)

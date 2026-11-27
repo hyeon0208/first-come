@@ -5,7 +5,8 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { useToast } from '@astryxdesign/core/Toast'
-import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav'
+import { Text } from '@astryxdesign/core/Text'
+import { TopNav } from '@astryxdesign/core/TopNav'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
@@ -14,6 +15,7 @@ import { api } from '../../shared/api/endpoints'
 import type { BookingState, Seat, Show } from '../../shared/api/types'
 import { MESSAGES } from '../../shared/messages'
 import { formatDateTime } from '../../shared/time/format'
+import { BrandLogo } from '../../shared/ui/BrandLogo'
 import { LoadFailed } from '../../shared/ui/LoadFailed'
 import { NoticeDialog } from '../../shared/ui/NoticeDialog'
 import { CountdownTimer } from '../booking-timer'
@@ -67,7 +69,22 @@ export function BookingShell() {
     latest.current.isPaying = isPaying
   }, [step, clock, isPaying, state?.phase])
 
-  const notify = useCallback((message: string, type: 'info' | 'error' = 'info') => showToast({ body: message, type }), [showToast])
+  // 예매 화면에서 띄운 토스트는 예매 화면을 떠날 때(완료·나가기) 함께 닫는다. 남은 시간 안내가 완료 화면에 남지 않게 한다.
+  const openToasts = useRef(new Set<() => void>())
+  const notify = useCallback(
+    (message: string, type: 'info' | 'error' = 'info') => {
+      const dismiss = showToast({ body: message, type, onHide: () => openToasts.current.delete(dismiss) })
+      openToasts.current.add(dismiss)
+    },
+    [showToast],
+  )
+  useEffect(() => {
+    const toasts = openToasts.current
+    return () => {
+      toasts.forEach((dismiss) => dismiss())
+      toasts.clear()
+    }
+  }, [])
 
   // receivedAt은 그 상태를 서버에서 받은 화면 시각이다.
   const applyState = useCallback((next: BookingState, receivedAt: number = Date.now()) => {
@@ -103,7 +120,13 @@ export function BookingShell() {
       } catch (error) {
         if (cancelled) return
         if (isApiError(error, 'NOT_ENTERED')) move(`/practice/${runId}/waiting`, true)
-        else if (isApiError(error, 'SESSION_EXPIRED', 'TIME_OVER')) setNotice({ kind: 'sessionExpired' })
+        else if (isApiError(error, 'SESSION_EXPIRED', 'TIME_OVER')) {
+          // 예매를 마친 뒤 브라우저 뒤로 가기로 앞 단계에 돌아온 경우다. 세션 만료 대신 완료 화면으로 보낸다.
+          const reservation = await api.getReservation(runId).catch(() => null)
+          if (cancelled) return
+          if (reservation?.status === 'CONFIRMED') move(`/practice/${runId}/complete`, true)
+          else setNotice({ kind: 'sessionExpired' })
+        } else if (isApiError(error, 'SOLD_OUT')) setNotice({ kind: 'soldOut' })
         else setHasLoadFailed(true)
       }
     })()
@@ -191,10 +214,14 @@ export function BookingShell() {
 
   const reportError = useCallback(
     (error: unknown, fallbackMessage: string) => {
+      // 이미 떠 있는 안내(매진 등)는 덮어쓰지 않는다. 회차가 끝난 뒤 늦게 도착한 응답이 그 이유를 가리지 않게 한다.
       if (isApiError(error, 'TIME_OVER')) {
-        setNotice(latest.current.step === 'seat' ? { kind: 'seatTimeOver' } : { kind: 'bookingTimeOver', isPaymentCancelled: false })
+        setNotice((current) => current ?? (latest.current.step === 'seat' ? { kind: 'seatTimeOver' } : { kind: 'bookingTimeOver', isPaymentCancelled: false }))
       } else if (isApiError(error, 'SESSION_EXPIRED')) {
-        setNotice({ kind: 'sessionExpired' })
+        setNotice((current) => current ?? { kind: 'sessionExpired' })
+      } else if (isApiError(error, 'SOLD_OUT')) {
+        // 매진으로 끝난 회차에는 서버가 어떤 요청이든 이 코드로 거절한다.
+        setNotice((current) => current ?? { kind: 'soldOut' })
       } else {
         notify(fallbackMessage, 'error')
       }
@@ -246,8 +273,9 @@ export function BookingShell() {
       showSoldOut: () => setNotice({ kind: 'soldOut' }),
       showTimeOver: (isPaymentCancelled: boolean) => setNotice({ kind: 'bookingTimeOver', isPaymentCancelled }),
       showSeatLost: () => setNotice({ kind: 'seatLost' }),
+      hasNotice: notice !== null,
     }
-  }, [loaded, state, clock, session, runId, step, isPaying, applyState, go, complete, reportError, notify])
+  }, [loaded, state, clock, session, runId, step, isPaying, applyState, go, complete, reportError, notify, notice])
 
   // 불러오기가 끝나 예매 화면을 그릴 수 있는가.
   const isReady = loaded !== null && state !== null && clock !== null && session.status === 'ready' && session.user !== null
@@ -267,60 +295,70 @@ export function BookingShell() {
 
   return (
     <>
-      <Layout
-        header={
-          <LayoutHeader>
-            <TopNav
-              heading={
-                <TopNavHeading
-                  heading={MESSAGES.appName}
-                  subheading={loaded ? `${loaded.show.title} · ${formatDateTime(loaded.startAt)}` : undefined}
-                />
-              }
-              endContent={
-                <HStack gap={3} align="center" wrap="wrap">
-                  {timer && (
-                    <CountdownTimer
-                      label={timer.label}
-                      endsAt={timer.endsAt}
-                      notifyAtSeconds={timer.notifyAtSeconds}
-                      onNotify={(seconds) => notify(timerNotice(timer.kind, seconds))}
-                      onExpire={onTimerExpire}
-                    />
-                  )}
-                  <Button label={MESSAGES.buttons.myBookings} variant="ghost" isDisabled={isPaying} onClick={() => navigate('/me')} />
-                  <Button label={MESSAGES.buttons.restart} isDisabled={isPaying} onClick={() => navigate(detailPath)} />
-                </HStack>
-              }
-            />
-          </LayoutHeader>
-        }
-        content={
-          <LayoutContent padding={0}>
-            {isReady ? (
-              <BookingContext.Provider value={booking}>
-                <Outlet />
-              </BookingContext.Provider>
-            ) : hasLoadFailed ? (
-              <Center height="100%">
-                <LoadFailed
-                  message={MESSAGES.seat.loadFailed}
-                  onRetry={() => {
-                    setHasLoadFailed(false)
-                    setLoadAttempt((value) => value + 1)
-                  }}
-                />
-              </Center>
-            ) : (
-              <Center height="100%">
-                <VStack gap={2} hAlign="center">
-                  <Spinner label={MESSAGES.seat.loading} />
-                </VStack>
-              </Center>
-            )}
-          </LayoutContent>
-        }
-      />
+      {/* Layout의 높이 채움은 높이가 정해진 부모가 있어야 한다. 화면 높이 상자로 감싸 좌석 배치도가 남은 높이를 모두 쓰게 한다(design 8장). */}
+      <VStack height="100dvh">
+        <Layout
+          header={
+            <LayoutHeader>
+              <TopNav
+                heading={<BrandLogo />}
+                centerContent={
+                  loaded && (
+                    <VStack gap={0} hAlign="center">
+                      <Text weight="bold" size="base">
+                        {loaded.show.title}
+                      </Text>
+                      <Text color="secondary" size="sm">
+                        {formatDateTime(loaded.startAt)}
+                      </Text>
+                    </VStack>
+                  )
+                }
+                endContent={
+                  <HStack gap={3} align="center" wrap="wrap">
+                    {timer && (
+                      <CountdownTimer
+                        label={timer.label}
+                        endsAt={timer.endsAt}
+                        notifyAtSeconds={timer.notifyAtSeconds}
+                        onNotify={(seconds) => notify(timerNotice(timer.kind, seconds))}
+                        onExpire={onTimerExpire}
+                      />
+                    )}
+                    <Button label={MESSAGES.buttons.myBookings} variant="ghost" isDisabled={isPaying} onClick={() => navigate('/me')} />
+                    <Button label={MESSAGES.buttons.restart} isDisabled={isPaying} onClick={() => navigate(detailPath)} />
+                  </HStack>
+                }
+              />
+            </LayoutHeader>
+          }
+          content={
+            <LayoutContent padding={0}>
+              {isReady ? (
+                <BookingContext.Provider value={booking}>
+                  <Outlet />
+                </BookingContext.Provider>
+              ) : hasLoadFailed ? (
+                <Center height="100%">
+                  <LoadFailed
+                    message={MESSAGES.seat.loadFailed}
+                    onRetry={() => {
+                      setHasLoadFailed(false)
+                      setLoadAttempt((value) => value + 1)
+                    }}
+                  />
+                </Center>
+              ) : (
+                <Center height="100%">
+                  <VStack gap={2} hAlign="center">
+                    <Spinner label={MESSAGES.seat.loading} />
+                  </VStack>
+                </Center>
+              )}
+            </LayoutContent>
+          }
+        />
+      </VStack>
 
       <AlertDialog
         isOpen={pendingLeave === 'exit'}

@@ -47,7 +47,8 @@ export interface DifficultyInfo {
   difficulty: Difficulty
   competitorCount: number
   arrivalSeconds: number
-  soldOutSeconds: number | null
+  // 오픈 뒤 선택 가능한 좌석이 처음 0이 되기까지의 대략적인 시간. null이면 매진되지 않는 난이도다.
+  allTakenSeconds: number | null
 }
 
 export interface Performance {

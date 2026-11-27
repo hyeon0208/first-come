@@ -1,5 +1,4 @@
 import { Center } from '@astryxdesign/core/Center'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useNavigate } from 'react-router'
@@ -47,7 +46,6 @@ function ShowListPage() {
     <PageFrame>
       <VStack gap={4}>
         {performance && <InProgressBanner onResume={() => navigate(resumePath(performance))} onRestart={restart} />}
-        <Heading level={1}>공연</Heading>
         <ShowList showDate={`${expectedShowDate().replaceAll('-', '.')} ${SHOW_START_TIME}`} onSelect={(showId) => navigate(`/shows/${showId}`)} />
       </VStack>
     </PageFrame>

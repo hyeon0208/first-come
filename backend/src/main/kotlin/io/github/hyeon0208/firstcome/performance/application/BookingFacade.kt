@@ -32,6 +32,7 @@ class BookingFacade(
         return when (check.state) {
             PerformanceCheckResponse.State.ACTIVE -> checkNotNull(check.performance)
             PerformanceCheckResponse.State.TIMED_OUT -> throw BusinessException(PerformanceErrorCode.TIME_OVER)
+            PerformanceCheckResponse.State.SOLD_OUT -> throw BusinessException(PerformanceErrorCode.SOLD_OUT)
             PerformanceCheckResponse.State.GONE -> throw BusinessException(PerformanceErrorCode.SESSION_EXPIRED)
         }
     }
@@ -45,11 +46,12 @@ class BookingFacade(
     fun getState(userId: Long, performanceId: Long): BookingStateResponse =
         performanceSeatReadService.getBookingState(requireEntered(userId, performanceId))
 
-    // 좌석 상태. 남은 좌석이 없고 내 좌석도 없으면 회차를 매진으로 끝낸다.
+    // 좌석 상태. 매진(모든 좌석이 예매 완료)은 마지막 좌석이 확정될 때 서버가 끝낸다(PerformanceWriteService.endIfSoldOut).
+    // 그때 끝내지 못한 회차가 남아 있으면 여기서 끝낸다.
     fun getSeatStatuses(userId: Long, performanceId: Long): SeatStatusesResponse {
         requireEntered(userId, performanceId)
         val statuses = performanceSeatReadService.getSeatStatuses(performanceId, ParticipantNo.USER)
-        if (statuses.soldOut && statuses.mySeatIds.isEmpty()) {
+        if (statuses.soldOut) {
             performanceWriteService.end(performanceId, PerformanceResult.SOLD_OUT)
         }
         return statuses
@@ -61,9 +63,6 @@ class BookingFacade(
             PreselectResult.SELECTED -> Unit
             PreselectResult.TAKEN -> throw BusinessException(PerformanceErrorCode.SEAT_TAKEN)
             PreselectResult.SOLD_OUT -> {
-                if (performanceSeatReadService.getParticipantSeats(performanceId, ParticipantNo.USER).seatIds.isNotEmpty()) {
-                    throw BusinessException(PerformanceErrorCode.SEAT_TAKEN)
-                }
                 performanceWriteService.end(performanceId, PerformanceResult.SOLD_OUT)
                 throw BusinessException(PerformanceErrorCode.SOLD_OUT)
             }

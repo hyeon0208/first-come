@@ -27,3 +27,5 @@ load/results/*-raw/
 
 # 작업 문서(spec, plan)
 intent/
+frontend/themes/*/preview.html
+frontend/themes/*/sheet.html

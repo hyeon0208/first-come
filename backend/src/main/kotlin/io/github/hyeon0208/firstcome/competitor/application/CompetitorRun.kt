@@ -14,9 +14,22 @@ class CompetitorRun(
     // 실제 상태와 조금 어긋날 수 있다(사용자가 놓은 좌석 등). 남은 좌석이 없어 보이면 서버에서 다시 받아 바꾼다.
     val takenSeatIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
-    fun replaceTakenSeats(seatIds: Collection<Long>) {
-        takenSeatIds.retainAll(seatIds.toSet())
-        takenSeatIds.addAll(seatIds)
+    private val refreshLock = Any()
+    private var refreshedAtNanos: Long? = null
+
+    // 좌석 상태를 서버에서 다시 받아 바꾼다. 다른 가상 경쟁자가 방금 받았으면 다시 받지 않는다.
+    // 한 장도 못 잡은 가상 경쟁자 수백 명이 몇 초마다 좌석을 다시 보므로, 각자 받으면 가상 경쟁자가 DB 부하의 대부분이 된다.
+    fun refreshTakenSeats(loadTakenSeatIds: () -> Collection<Long>) {
+        synchronized(refreshLock) {
+            val refreshedAt = refreshedAtNanos
+            if (refreshedAt != null && System.nanoTime() - refreshedAt < REFRESH_MAX_AGE_NANOS) {
+                return
+            }
+            val seatIds = loadTakenSeatIds()
+            takenSeatIds.retainAll(seatIds.toSet())
+            takenSeatIds.addAll(seatIds)
+            refreshedAtNanos = System.nanoTime()
+        }
     }
 
     private val scheduled = mutableListOf<ScheduledFuture<*>>()
@@ -36,5 +49,9 @@ class CompetitorRun(
         isStopped = true
         scheduled.forEach { it.cancel(false) }
         scheduled.clear()
+    }
+
+    companion object {
+        private const val REFRESH_MAX_AGE_NANOS = 1_000_000_000L
     }
 }

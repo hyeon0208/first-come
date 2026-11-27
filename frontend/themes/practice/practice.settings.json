@@ -1,0 +1,168 @@
+{
+  "name": "practice",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#1A5AD7",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "round",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "\"Pretendard Variable\", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+      "source": "dial"
+    },
+    {
+      "thing": "--radius-container",
+      "value": "16px",
+      "source": "token"
+    },
+    {
+      "thing": "corners",
+      "value": "large",
+      "source": "dial",
+      "on": "card"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#FFFFFF",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-background-muted",
+      "value": "#F4F5F7",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#1C1D21",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#E6E8EC",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-accent-muted",
+      "value": "#1A5AD71F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-secondary",
+      "value": "#6a6d74",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "height",
+      "value": "52px",
+      "source": "property",
+      "on": "button",
+      "when": "size:lg"
+    },
+    {
+      "thing": "font-weight",
+      "value": "700",
+      "source": "property",
+      "on": "button",
+      "when": "variant:primary"
+    },
+    {
+      "thing": "font-size",
+      "value": "16px",
+      "source": "property",
+      "on": "button",
+      "when": "size:lg"
+    },
+    {
+      "thing": "--text-display-1-size",
+      "value": "48px",
+      "source": "token"
+    },
+    {
+      "thing": "--text-display-2-size",
+      "value": "40px",
+      "source": "token"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "tab"
+    },
+    {
+      "thing": "border",
+      "value": "1px solid var(--color-border)",
+      "source": "property",
+      "on": "tab"
+    },
+    {
+      "thing": "height",
+      "value": "36px",
+      "source": "property",
+      "on": "tab"
+    },
+    {
+      "thing": "font-size",
+      "value": "13px",
+      "source": "property",
+      "on": "tab"
+    },
+    {
+      "thing": "background-color",
+      "value": "var(--color-accent)",
+      "source": "property",
+      "on": "tab",
+      "state": "selected"
+    },
+    {
+      "thing": "color",
+      "value": "var(--color-on-accent)",
+      "source": "property",
+      "on": "tab",
+      "state": "selected"
+    },
+    {
+      "thing": "border-color",
+      "value": "var(--color-accent)",
+      "source": "property",
+      "on": "tab",
+      "state": "selected"
+    },
+    {
+      "thing": "display",
+      "value": "none",
+      "source": "property",
+      "on": "tab-indicator"
+    },
+    {
+      "thing": "background-color",
+      "value": "transparent",
+      "source": "property",
+      "on": "tab-indicator"
+    },
+    {
+      "thing": "font-size",
+      "value": "13px",
+      "source": "property",
+      "on": "button",
+      "when": "size:sm"
+    }
+  ],
+  "lifted": [
+    "tab selected:selected border"
+  ],
+  "palette": "dfe9df33c1a5083b76628e73f91e4ff73d240216f51d592b53c47cd6e0c43fb4"
+}

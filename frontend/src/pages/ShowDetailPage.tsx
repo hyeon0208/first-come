@@ -1,7 +1,7 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Calendar } from '@astryxdesign/core/Calendar'
 import { Card } from '@astryxdesign/core/Card'
-import { Grid } from '@astryxdesign/core/Grid'
+import { Grid, GridSpan } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
@@ -9,6 +9,7 @@ import { SelectableCard } from '@astryxdesign/core/SelectableCard'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
@@ -22,8 +23,8 @@ import { useNow } from '../shared/hooks/useNow'
 import { MESSAGES } from '../shared/messages'
 import { formatTime, formatWon, toIsoDate } from '../shared/time/format'
 import { toClientTime } from '../shared/time/serverTime'
-import { FakePoster } from '../shared/ui/FakePoster'
 import { LoadFailed } from '../shared/ui/LoadFailed'
+import { PosterStage } from '../shared/ui/PosterStage'
 import { PageFrame } from './PageFrame'
 import { expectedShowDate, SHOW_START_TIME } from './usePerformanceDate'
 
@@ -110,27 +111,31 @@ function ShowDetail({
   }
 
   return (
-    <Grid columns={{ minWidth: 320, max: 2 }} gap={5} align="start">
-      <ShowInfo show={show} showDate={showDate} showTime={showTime} openAt={mine?.openAt ?? null} />
-      <Card padding={4}>
-        <VStack gap={4}>
-          {other && <InProgressBanner onResume={() => navigate(resumePath(other.performance))} onRestart={restart} />}
-          {isFull && <Banner status="warning" title={MESSAGES.practiceFull} collapsible={false} />}
-          <Calendar mode="single" value={calendarDate} min={calendarDate} max={calendarDate} focusDate={calendarDate} />
-          <SelectableCard label={showTime} isSelected onChange={() => undefined} padding={2}>
-            <Text weight="semibold">{showTime}</Text>
-          </SelectableCard>
-          <Text color="secondary">{MESSAGES.noSeatCount}</Text>
-          <DifficultyPicker difficulties={difficulties} value={difficulty} isLocked={isCreating || current !== null} onChange={setDifficulty} />
-          <OpenCountdownButton
-            openAt={mine?.openAt ?? null}
-            isCreating={isCreating}
-            isDisabled={other !== null}
-            onStart={start}
-            onBook={() => mine && navigate(`/practice/${mine.performance.id}/waiting`)}
-          />
-        </VStack>
-      </Card>
+    <Grid columns={{ minWidth: 340, max: 3 }} gap={6} align="start">
+      <GridSpan columns={2}>
+        <ShowInfo show={show} showDate={showDate} showTime={showTime} openAt={mine?.openAt ?? null} />
+      </GridSpan>
+      <GridSpan style={{ position: 'sticky', top: 'var(--spacing-4)' }}>
+        <Card padding={5}>
+          <VStack gap={4}>
+            {other && <InProgressBanner onResume={() => navigate(resumePath(other.performance))} onRestart={restart} />}
+            {isFull && <Banner status="warning" title={MESSAGES.practiceFull} collapsible={false} />}
+            <Calendar mode="single" value={calendarDate} min={calendarDate} max={calendarDate} focusDate={calendarDate} />
+            <SelectableCard label={showTime} isSelected onChange={() => undefined} padding={2}>
+              <Text weight="semibold">{showTime}</Text>
+            </SelectableCard>
+            <Text color="secondary">{MESSAGES.noSeatCount}</Text>
+            <DifficultyPicker difficulties={difficulties} value={difficulty} isLocked={isCreating || current !== null} onChange={setDifficulty} />
+            <OpenCountdownButton
+              openAt={mine?.openAt ?? null}
+              isCreating={isCreating}
+              isDisabled={other !== null}
+              onStart={start}
+              onBook={() => mine && navigate(`/practice/${mine.performance.id}/waiting`)}
+            />
+          </VStack>
+        </Card>
+      </GridSpan>
     </Grid>
   )
 }
@@ -139,21 +144,17 @@ function ShowInfo({ show, showDate, showTime, openAt }: { show: Show; showDate: 
   const [tab, setTab] = useState('info')
   return (
     <VStack gap={4}>
-      <HStack gap={4} align="start" wrap="wrap">
-        <VStack width={220}>
-          <FakePoster showId={show.id} title={show.title} />
-        </VStack>
-        <VStack gap={2}>
-          <Heading level={1}>{show.title}</Heading>
-          <Text color="secondary">{show.venueName}</Text>
-          <OpenNotice openAt={openAt} />
-        </VStack>
-      </HStack>
-      <TabList value={tab} onChange={setTab}>
+      <PosterStage variant="detail" showId={show.id} title={show.title} venueName={show.venueName} dateText={`${showDate.replaceAll('-', '.')} ${showTime}`} />
+      <VStack gap={1}>
+        <Heading level={1}>{show.title}</Heading>
+        <Text color="secondary">{show.venueName}</Text>
+      </VStack>
+      <TabList value={tab} onChange={setTab} size="sm">
         <Tab value="info" label="공연 정보" />
         <Tab value="price" label="가격" />
         <Tab value="guide" label="예매 안내" />
       </TabList>
+      <OpenNotice openAt={openAt} />
       {tab === 'info' && (
         <MetadataList columns="single">
           <MetadataListItem label="장소">{show.venueName}</MetadataListItem>
@@ -177,6 +178,7 @@ function ShowInfo({ show, showDate, showTime, openAt }: { show: Show; showDate: 
           <MetadataListItem label="가선점">7분 (좌석은 누르는 순간 가선점)</MetadataListItem>
           <MetadataListItem label="예매 가능 시간">7분</MetadataListItem>
           <MetadataListItem label="매수 제한">1인 4매</MetadataListItem>
+          <MetadataListItem label="매진">{MESSAGES.guide.soldOut}</MetadataListItem>
         </MetadataList>
       )}
     </VStack>
@@ -188,13 +190,18 @@ function OpenNotice({ openAt }: { openAt: number | null }) {
   const now = useNow()
   const text = openAt === null ? '연습 시작 10초 뒤' : now < openAt ? openCountdownLabel(openAt - now) : '예매 오픈'
   return (
-    <Card padding={3} variant="muted">
-      <HStack gap={2} align="center">
-        <Text weight="semibold">일반 예매</Text>
-        <Text color="secondary" hasTabularNumbers>
-          {text}
+    <Card padding={4}>
+      <VStack gap={1}>
+        <Text size="sm" color="secondary">
+          일반 예매
         </Text>
-      </HStack>
+        <HStack gap={2} align="center">
+          <Text size="base" weight="bold" color="accent" hasTabularNumbers>
+            {text}
+          </Text>
+          {openAt !== null && now < openAt && <Token label="오픈 임박" size="sm" color="gray" />}
+        </HStack>
+      </VStack>
     </Card>
   )
 }

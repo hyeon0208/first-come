@@ -52,15 +52,15 @@ describe('진행 중 연습 띠', () => {
 })
 
 describe('난이도 설명', () => {
-  it('가상 경쟁자 수와 매진까지의 시간을 한 줄로 보여 준다', () => {
-    expect(difficultyDescription({ difficulty: 'NORMAL', competitorCount: 500, arrivalSeconds: 120, soldOutSeconds: 100 })).toBe(
-      '가상 경쟁자 500명 · 약 1분 40초에 매진',
+  it('가상 경쟁자 수와 좌석이 모두 잡히기까지의 시간을 한 줄로 보여 준다', () => {
+    expect(difficultyDescription({ difficulty: 'NORMAL', competitorCount: 500, arrivalSeconds: 120, allTakenSeconds: 100 })).toBe(
+      '가상 경쟁자 500명 · 약 1분 40초에 좌석이 모두 잡혀요',
     )
-    expect(difficultyDescription({ difficulty: 'HARD', competitorCount: 1000, arrivalSeconds: 25, soldOutSeconds: 10 })).toBe(
-      '가상 경쟁자 1,000명 · 약 10초에 매진',
+    expect(difficultyDescription({ difficulty: 'HARD', competitorCount: 1000, arrivalSeconds: 25, allTakenSeconds: 10 })).toBe(
+      '가상 경쟁자 1,000명 · 약 10초에 좌석이 모두 잡혀요',
     )
-    expect(difficultyDescription({ difficulty: 'EASY', competitorCount: 200, arrivalSeconds: 300, soldOutSeconds: null })).toBe(
-      '가상 경쟁자 200명 · 매진되지 않음',
+    expect(difficultyDescription({ difficulty: 'EASY', competitorCount: 200, arrivalSeconds: 300, allTakenSeconds: null })).toBe(
+      '가상 경쟁자 200명 · 매진되지 않아요',
     )
   })
 })

@@ -11,6 +11,9 @@ data class PerformanceCheckResponse(
         // 제한 시간이 지나 끝났다
         TIMED_OUT,
 
+        // 모든 좌석이 판매되어 끝났다
+        SOLD_OUT,
+
         // 없거나, 남의 것이거나, 다른 이유로 이미 끝났다
         GONE,
     }
@@ -20,6 +23,7 @@ data class PerformanceCheckResponse(
             PerformanceCheckResponse(State.ACTIVE, performance)
 
         val TIMED_OUT = PerformanceCheckResponse(State.TIMED_OUT, null)
+        val SOLD_OUT = PerformanceCheckResponse(State.SOLD_OUT, null)
         val GONE = PerformanceCheckResponse(State.GONE, null)
     }
 }

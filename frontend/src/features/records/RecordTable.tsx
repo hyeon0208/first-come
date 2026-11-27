@@ -15,6 +15,7 @@ const RESULT_VARIANT: Record<PerformanceResult, 'success' | 'error' | 'neutral'>
 export function RecordTable({ records }: { records: PracticeRecord[] }) {
   return (
     <Table
+      density="spacious"
       data={records}
       idKey="id"
       columns={[

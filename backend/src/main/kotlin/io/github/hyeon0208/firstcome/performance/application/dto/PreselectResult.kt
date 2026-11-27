@@ -7,6 +7,6 @@ enum class PreselectResult {
     // 다른 참가자가 이미 가져갔다
     TAKEN,
 
-    // 이미 가져간 좌석이고, 남은 좌석도 하나도 없다
+    // 이미 가져간 좌석이고, 모든 좌석이 예매 완료다(매진)
     SOLD_OUT,
 }

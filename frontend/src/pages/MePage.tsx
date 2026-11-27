@@ -22,7 +22,7 @@ export function MePage() {
   const startNew = <Button label={MESSAGES.buttons.newPractice} variant="primary" onClick={() => navigate('/')} />
 
   return (
-    <PageFrame contentWidth={960}>
+    <PageFrame>
       <VStack gap={4}>
         {performance && <InProgressBanner onResume={() => navigate(resumePath(performance))} />}
         <HStack justify="between" align="center">

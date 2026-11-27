@@ -1,4 +1,5 @@
 import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
 import { Heading } from '@astryxdesign/core/Heading'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
@@ -29,7 +30,8 @@ export function PaymentForm({ quote, isPaying, onPay }: { quote: Quote; isPaying
   }
 
   return (
-    <VStack gap={5}>
+    // 구역마다 1px 구분선, 구역 사이 32px(design 8장).
+    <VStack gap={8}>
       <VStack gap={2}>
         <Heading level={2}>티켓 주문상세</Heading>
         <MetadataList columns="single">
@@ -37,6 +39,7 @@ export function PaymentForm({ quote, isPaying, onPay }: { quote: Quote; isPaying
           <MetadataListItem label="가격정보">{quote.seats.map((seat) => `${seat.gradeName} ${formatWon(seat.price)}`).join(', ')}</MetadataListItem>
         </MetadataList>
       </VStack>
+      <Divider />
       <VStack gap={1}>
         <RadioList
           label={MESSAGES.payment.method}
@@ -56,12 +59,17 @@ export function PaymentForm({ quote, isPaying, onPay }: { quote: Quote; isPaying
           </span>
         )}
       </VStack>
+      <Divider />
       <VStack gap={2}>
         <Heading level={2}>{MESSAGES.payment.info}</Heading>
         <MetadataList columns="single">
           <MetadataListItem label={MESSAGES.payment.ticketAmount}>{formatWon(quote.ticketAmount)}</MetadataListItem>
           <MetadataListItem label={MESSAGES.payment.fee}>{formatWon(quote.feeAmount)}</MetadataListItem>
-          <MetadataListItem label={MESSAGES.payment.total}>{formatWon(quote.amount)}</MetadataListItem>
+          <MetadataListItem label={MESSAGES.payment.total}>
+            <Text size="2xl" weight="bold" color="accent">
+              {formatWon(quote.amount)}
+            </Text>
+          </MetadataListItem>
         </MetadataList>
       </VStack>
       <Button label={MESSAGES.buttons.pay(formatWon(quote.amount))} variant="primary" size="lg" isDisabled={isPaying} onClick={pay} />

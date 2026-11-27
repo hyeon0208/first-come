@@ -24,12 +24,13 @@ class PerformanceSeatReadService(
     @Transactional(readOnly = true)
     fun getSeatStatuses(performanceId: Long, participantNo: Int): SeatStatusesResponse {
         val now = LocalDateTime.now(clock)
-        val takenSeats = performanceSeatRepository.findAllByPerformanceId(performanceId).filter { it.isTakenAt(now) }
+        val seats = performanceSeatRepository.findAllByPerformanceId(performanceId)
+        val takenSeats = seats.filter { it.isTakenAt(now) }
         val (mySeats, otherSeats) = takenSeats.partition { it.participantNo == participantNo }
         return SeatStatusesResponse(
             unavailableSeatIds = otherSeats.map { it.seatId },
             mySeatIds = mySeats.map { it.seatId },
-            soldOut = performanceSeatRepository.countAvailable(performanceId, now) == 0L,
+            soldOut = seats.all { it.status == PerformanceSeatStatus.RESERVED },
         )
     }
 

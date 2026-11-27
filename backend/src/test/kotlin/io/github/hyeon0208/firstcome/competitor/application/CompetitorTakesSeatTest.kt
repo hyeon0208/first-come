@@ -28,10 +28,14 @@ import org.springframework.test.context.ActiveProfiles
         "competitor.press-interval-max=0ms",
         "competitor.checkout-delay-min=0ms",
         "competitor.checkout-delay-max=0ms",
+        "competitor.quit-delay-min=300ms",
+        "competitor.quit-delay-max=800ms",
+        "competitor.refresh-interval=200ms",
         "competitor.difficulties.easy.count=40",
         "competitor.difficulties.easy.arrival-window=300ms",
         "competitor.difficulties.normal.count=300",
         "competitor.difficulties.normal.arrival-window=6s",
+        "competitor.difficulties.hard.arrival-window=3s",
     ],
 )
 @ActiveProfiles("test")
@@ -81,8 +85,8 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
             `when`("회차의 좌석을 보면") {
                 val reserved = seatCount(performanceId, "RESERVED")
 
-                then("가상 경쟁자들이 좌석을 가져가 예매 완료까지 갔다(40명이 1~4석씩)") {
-                    reserved shouldBeGreaterThan 40
+                then("가상 경쟁자들이 좌석을 가져가 예매 완료까지 갔다(40명이 1~4석씩, 그중 10%쯤은 결제 전에 그만둔다)") {
+                    reserved shouldBeGreaterThan 30
                     reserved shouldBeLessThan 161
                     takenSeatCount(performanceId) shouldBe reserved
                 }
@@ -125,6 +129,29 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
 
                 then("사용자가 가져간다") {
                     state.mySeatIds shouldBe listOf(freeSeatId)
+                }
+            }
+        }
+
+        given("사용자가 어려움 난이도(가상 경쟁자 1,000명, 20%는 결제 전에 그만둠)로 연습을 시작하고 예매 화면에 들어오지 않았을 때") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.createPerformance(userId, difficulty = io.github.hyeon0208.firstcome.performance.Difficulty.HARD)
+
+            `when`("가상 경쟁자들이 예매를 마치면") {
+                var result: String? = null
+                repeat(600) {
+                    if (result == null) {
+                        Thread.sleep(100)
+                        result = fixture.performanceResult(performanceId)
+                    }
+                }
+
+                then("그만둔 경쟁자가 놓은 좌석을 한 장도 못 잡은 경쟁자가 다시 잡아 모든 좌석이 예매 완료가 된다") {
+                    seatCount(performanceId, "RESERVED") shouldBe 1_008
+                }
+                then("사용자의 요청이 없어도 마지막 좌석이 확정된 순간 서버가 회차를 매진으로 끝낸다") {
+                    result shouldBe "SOLD_OUT"
+                    fixture.recordResults(userId) shouldBe listOf("SOLD_OUT")
                 }
             }
         }

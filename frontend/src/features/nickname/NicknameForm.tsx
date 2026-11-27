@@ -7,6 +7,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
 import { api } from '../../shared/api/endpoints'
 import type { User } from '../../shared/api/types'
+import { BrandLogo } from '../../shared/ui/BrandLogo'
 import { MESSAGES } from '../../shared/messages'
 import { isValidNickname } from './nicknameRule'
 
@@ -36,16 +37,19 @@ export function NicknameForm({ onCreated }: { onCreated: (user: User) => void })
   }
 
   return (
-    <Card maxWidth={420} width="100%" padding={6}>
+    <Card maxWidth={400} width="100%" padding={6}>
       <VStack gap={4}>
-        <VStack gap={1}>
-          <Heading level={1}>{MESSAGES.appName}</Heading>
+        <VStack gap={3}>
+          <Heading level={1}>
+            <BrandLogo height={40} />
+          </Heading>
           <Text color="secondary">{MESSAGES.intro}</Text>
         </VStack>
         <TextInput label="닉네임" value={nickname} onChange={setNickname} onEnter={submit} status={status} placeholder="2~12자" />
         <Button
           label={MESSAGES.buttons.start}
           variant="primary"
+          size="lg"
           isDisabled={!isValidNickname(nickname)}
           isLoading={isSubmitting}
           onClick={submit}

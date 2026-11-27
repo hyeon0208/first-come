@@ -33,10 +33,14 @@ class ParticipantEntity(
     fun alivePreselectExpiresAt(now: LocalDateTime): LocalDateTime? =
         preselectExpiresAt?.takeIf { !it.isBefore(now) }
 
-    // 가선점 시간은 첫 좌석을 누른 순간부터 흐른다. 좌석을 더 누르거나 전부 뺐다가 다시 골라도 늘지 않고,
-    // 시간이 끝난 뒤 다시 고를 때만 새로 센다.
+    // 가선점 시간은 첫 좌석을 누른 순간부터 흐른다. 좌석을 더 누르거나 ×로 모두 뺐다가 다시 골라도 늘지 않고,
+    // 시간이 끝났거나 "전체삭제"한 뒤 다시 고를 때만 새로 센다.
     fun startPreselect(now: LocalDateTime, preselectDuration: Duration): LocalDateTime =
         alivePreselectExpiresAt(now) ?: now.plus(preselectDuration).also { preselectExpiresAt = it }
+
+    fun clearPreselect() {
+        preselectExpiresAt = null
+    }
 
     // 선택 완료가 성공한 순간부터 예매 가능 시간이 흐른다.
     fun hold(now: LocalDateTime, holdDuration: Duration): LocalDateTime {

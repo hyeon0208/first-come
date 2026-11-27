@@ -16,6 +16,7 @@ import io.github.hyeon0208.firstcome.performance.domain.PerformanceStatus
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaParticipantRepository
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceRepository
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceSeatRepository
+import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceCreationLock
 import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceSeatJdbcRepository
 import io.github.hyeon0208.firstcome.show.application.ShowReadService
 import io.github.hyeon0208.firstcome.support.error.requireRule
@@ -36,6 +37,7 @@ class PerformanceWriteService(
     private val participantRepository: JpaParticipantRepository,
     private val performanceSeatRepository: JpaPerformanceSeatRepository,
     private val performanceSeatJdbcRepository: PerformanceSeatJdbcRepository,
+    private val performanceCreationLock: PerformanceCreationLock,
     private val showReadService: ShowReadService,
     private val eventPublisher: ApplicationEventPublisher,
     private val bookingProperties: BookingProperties,
@@ -49,6 +51,8 @@ class PerformanceWriteService(
         val now = LocalDateTime.now(clock)
         endIfDue(performanceRepository.findByActiveUserIdForUpdate(userId), now)
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
+        // 상한은 잠금을 잡은 뒤 센다. 그래야 동시에 시작한 요청들이 같은 수를 보고 함께 넘어가지 않는다.
+        performanceCreationLock.acquire()
         requireRule(
             performanceRepository.countByStatus(PerformanceStatus.ACTIVE) < bookingProperties.maxActivePerformances,
             PerformanceErrorCode.PRACTICE_FULL,
@@ -99,6 +103,7 @@ class PerformanceWriteService(
         return when {
             performance.isActive -> PerformanceCheckResponse.active(PerformanceResponse.of(performance, now))
             performance.result == PerformanceResult.TIMEOUT -> PerformanceCheckResponse.TIMED_OUT
+            performance.result == PerformanceResult.SOLD_OUT -> PerformanceCheckResponse.SOLD_OUT
             else -> PerformanceCheckResponse.GONE
         }
     }
@@ -120,6 +125,20 @@ class PerformanceWriteService(
     fun end(performanceId: Long, result: PerformanceResult) {
         val performance = performanceRepository.findByIdForUpdate(performanceId) ?: return
         end(performance, result, LocalDateTime.now(clock))
+    }
+
+    // 모든 좌석이 예매 완료면 회차를 매진으로 끝낸다. 좌석이 확정될 때마다 부르므로 마지막 좌석이 확정된 순간이 걸린 시간이 된다.
+    // 확정 트랜잭션이 커밋된 뒤에 부른다. 그 안에서 보면 동시에 확정 중인 다른 참가자의 좌석이 아직 결제 중으로 보여,
+    // 마지막 두 참가자가 서로를 기다리다 아무도 끝내지 않는다.
+    // 사용자의 제한 시간이 먼저 끝났으면 시간 초과가 결과다(사용자가 놓친 좌석을 가상 경쟁자가 가져가 모두 팔린 경우).
+    fun endIfSoldOut(performanceId: Long) {
+        if (performanceSeatRepository.existsByPerformanceIdAndStatusNot(performanceId, PerformanceSeatStatus.RESERVED)) {
+            return
+        }
+        val performance = performanceRepository.findByIdForUpdate(performanceId) ?: return
+        val now = LocalDateTime.now(clock)
+        endIfDue(performance, now)
+        end(performance, PerformanceResult.SOLD_OUT, now)
     }
 
     // 요청이 끊긴 회차(브라우저를 닫은 경우)를 정리 작업이 끝낸다.

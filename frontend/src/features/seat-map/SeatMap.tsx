@@ -2,11 +2,12 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Seat, SeatPrice } from '../../shared/api/types'
 import { MESSAGES } from '../../shared/messages'
 import { formatWon } from '../../shared/time/format'
 import { SEAT_GRADE_COLOR, SEAT_TOKENS } from '../../shared/ui/designTokens'
+import { isArrowKey, nextSeatId, type ArrowKey } from './seatKeyboard'
 import { BLOCKS, HIT_SIZE, MAP_HEIGHT, MAP_WIDTH, SEAT_RADIUS, seatPosition, STAGE } from './seatLayout'
 
 // 화면은 좌석을 세 가지로만 구분한다: 선택 가능, 선택 불가(판매됨과 남이 선점함을 구분하지 않는다), 내 선택.
@@ -52,6 +53,26 @@ export function SeatMap({
   const [view, setView] = useState<View>(FIT)
   const drag = useRef<{ pointerId: number; startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null)
   const positioned = useMemo(() => seats.map((seat) => ({ seat, ...seatPosition(seat) })), [seats])
+  const svgRef = useRef<SVGSVGElement>(null)
+
+  // 키보드: 배치도 전체가 Tab 정지점 하나다(마지막으로 머문 좌석, 없으면 선택할 수 있는 첫 좌석). 방향키로 좌석 사이를 옮긴다.
+  const isSelectable = (seatId: number) => isInteractive && !unavailableSeatIds.has(seatId)
+  const [activeSeatId, setActiveSeatId] = useState<number | null>(null)
+  const tabStopId =
+    activeSeatId !== null && isSelectable(activeSeatId) ? activeSeatId : (positioned.find(({ seat }) => isSelectable(seat.seatId))?.seat.seatId ?? null)
+  // 방향키 처리는 좌석마다 같은 함수를 넘겨 다시 그리지 않도록, 최신 좌석 상태를 ref로 읽는다.
+  const latest = useRef({ positioned, isSelectable })
+  useEffect(() => {
+    latest.current = { positioned, isSelectable }
+  })
+  const moveFocus = useCallback((fromId: number, key: ArrowKey) => {
+    const { positioned: placed, isSelectable: selectable } = latest.current
+    const candidates = placed.filter(({ seat }) => seat.seatId === fromId || selectable(seat.seatId)).map(({ seat, x, y }) => ({ seatId: seat.seatId, x, y }))
+    const next = nextSeatId(candidates, fromId, key)
+    if (next === null) return
+    setActiveSeatId(next)
+    svgRef.current?.querySelector<SVGGElement>(`[data-seat-id="${next}"]`)?.focus()
+  }, [])
 
   function zoom(factor: number) {
     setView((current) => {
@@ -70,7 +91,9 @@ export function SeatMap({
     const state = drag.current
     if (!state || state.pointerId !== event.pointerId) return
     const svg = event.currentTarget
-    const unit = MAP_WIDTH / svg.getBoundingClientRect().width
+    // 배치도는 비율을 지키며 칸에 맞춘다(가로나 세로 중 좁은 쪽 기준). 화면 1px이 지도 몇 단위인지는 둘 중 큰 비율이다.
+    const rect = svg.getBoundingClientRect()
+    const unit = Math.max(MAP_WIDTH / rect.width, MAP_HEIGHT / rect.height)
     const dx = (event.clientX - state.startX) * unit
     const dy = (event.clientY - state.startY) * unit
     if (Math.abs(dx) + Math.abs(dy) > 4) state.moved = true
@@ -86,12 +109,15 @@ export function SeatMap({
   return (
     <VStack gap={2} height="100%">
       <SeatLegend prices={prices} />
-      <HStack gap={2} align="end">
+      {/* 배치도는 남은 높이를 모두 쓴다(design 8장: 머리만 빼고 화면 높이를 채움). */}
+      <HStack gap={2} align="end" style={{ flex: 1, minHeight: 0 }}>
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
           role="group"
           aria-label="좌석 배치도"
           width="100%"
+          height="100%"
           style={{ ...SEAT_TOKENS, background: 'var(--seat-map-background)', touchAction: 'none', flex: 1, minWidth: 0 }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -124,7 +150,10 @@ export function SeatMap({
                 status={mySeatIds.has(seat.seatId) ? 'mine' : unavailableSeatIds.has(seat.seatId) ? 'unavailable' : 'available'}
                 isPending={pendingSeatId === seat.seatId}
                 isInteractive={isInteractive}
+                isTabStop={tabStopId === seat.seatId}
                 onPress={press}
+                onArrow={moveFocus}
+                onFocusSeat={setActiveSeatId}
               />
             ))}
           </g>
@@ -156,7 +185,10 @@ const SeatDot = memo(function SeatDot({
   status,
   isPending,
   isInteractive,
+  isTabStop,
   onPress,
+  onArrow,
+  onFocusSeat,
 }: {
   seat: Seat
   x: number
@@ -164,7 +196,10 @@ const SeatDot = memo(function SeatDot({
   status: SeatViewStatus
   isPending: boolean
   isInteractive: boolean
+  isTabStop: boolean
   onPress: (seat: Seat) => void
+  onArrow: (fromSeatId: number, key: ArrowKey) => void
+  onFocusSeat: (seatId: number) => void
 }) {
   const fill = status === 'mine' ? 'var(--color-accent)' : status === 'unavailable' ? 'var(--seat-unavailable)' : SEAT_GRADE_COLOR[seat.grade]
   const label = `${seat.name}, ${seat.gradeName}, ${STATUS_NAMES[status]}`
@@ -173,6 +208,9 @@ const SeatDot = memo(function SeatDot({
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onPress(seat)
+    } else if (isArrowKey(event.key)) {
+      event.preventDefault()
+      onArrow(seat.seatId, event.key)
     }
   }
 
@@ -183,12 +221,13 @@ const SeatDot = memo(function SeatDot({
       aria-pressed={status === 'mine'}
       aria-disabled={!isInteractive || status === 'unavailable'}
       aria-busy={isPending}
-      // 선택 불가 좌석은 Tab으로 건너뛴다.
-      tabIndex={isInteractive && status !== 'unavailable' ? 0 : -1}
+      // 배치도 전체가 Tab 정지점 하나다. 나머지 좌석은 방향키로 간다. 선택 불가 좌석에는 가지 않는다.
+      tabIndex={isTabStop ? 0 : -1}
       data-seat-id={seat.seatId}
       data-status={status}
       onClick={isInteractive ? () => onPress(seat) : undefined}
       onKeyDown={isInteractive ? onKeyDown : undefined}
+      onFocus={() => onFocusSeat(seat.seatId)}
       style={{ cursor: isInteractive ? 'pointer' : 'default' }}
     >
       <circle cx={x} cy={y} r={SEAT_RADIUS} fill={fill} />

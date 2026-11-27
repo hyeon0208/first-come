@@ -15,7 +15,7 @@ class CompetitorPlannerTest : BehaviorSpec({
         SeatResponse(seatId, floor, block, rowNo, seatNo, "${floor}층 ${block}구역 ${rowNo}열 ${seatNo}번", SeatGrade.R, "R석", 100_000)
 
     given("가상 경쟁자 500명이 2분에 걸쳐 들어오는 난이도로") {
-        val plans = CompetitorPlanner.plan(seed = 42, count = 500, arrivalWindow = Duration.ofMinutes(2), maxSeats = 4)
+        val plans = CompetitorPlanner.plan(seed = 42, count = 500, arrivalWindow = Duration.ofMinutes(2), maxSeats = 4, quitRate = 0.15)
 
         `when`("계획을 만들면") {
             then("500명이 1번부터 번호를 받고, 들어오는 시각은 2분 안이며 시각 순서로 나온다") {
@@ -29,17 +29,39 @@ class CompetitorPlannerTest : BehaviorSpec({
             }
         }
 
+        `when`("결제 전에 그만두는 경쟁자를 세면") {
+            val quitters = plans.filter { it.quitStage != null }
+
+            then("약 15%(75명 안팎)이고 나머지는 끝까지 결제한다") {
+                quitters.size shouldBeInRange 50..100
+            }
+        }
+
         `when`("같은 씨앗으로 다시 만들면") {
             then("같은 계획이 나오고, 다른 씨앗이면 다른 계획이 나온다") {
-                CompetitorPlanner.plan(42, 500, Duration.ofMinutes(2), 4) shouldBe plans
-                CompetitorPlanner.plan(43, 500, Duration.ofMinutes(2), 4) shouldNotBe plans
+                CompetitorPlanner.plan(42, 500, Duration.ofMinutes(2), 4, 0.15) shouldBe plans
+                CompetitorPlanner.plan(43, 500, Duration.ofMinutes(2), 4, 0.15) shouldNotBe plans
+            }
+        }
+    }
+
+    given("모두가 결제 전에 그만두는 계획 10,000명으로") {
+        val plans = CompetitorPlanner.plan(seed = 7, count = 10_000, arrivalWindow = Duration.ofMinutes(1), maxSeats = 4, quitRate = 1.0)
+
+        `when`("그만두는 단계를 세면") {
+            val countByStage = plans.groupingBy { it.quitStage }.eachCount()
+
+            then("가선점 뒤 50%, 선점 뒤 30%, 결제 직전 20% 안팎이다") {
+                countByStage.getValue(QuitStage.AFTER_PRESELECT) shouldBeInRange 4_800..5_200
+                countByStage.getValue(QuitStage.AFTER_HOLD) shouldBeInRange 2_800..3_200
+                countByStage.getValue(QuitStage.BEFORE_PAYMENT) shouldBeInRange 1_800..2_200
             }
         }
     }
 
     given("쉬움 난이도(200명)로") {
         `when`("씨앗 20개로 계획을 만들면") {
-            val demands = (1L..20L).map { seed -> CompetitorPlanner.plan(seed, 200, Duration.ofMinutes(5), 4).sumOf { it.wantedSeats } }
+            val demands = (1L..20L).map { seed -> CompetitorPlanner.plan(seed, 200, Duration.ofMinutes(5), 4, 0.1).sumOf { it.wantedSeats } }
 
             then("노리는 좌석의 합이 1,008석의 40~60%라 매진되지 않는다") {
                 demands.forEach { it shouldBeInRange 403..605 }

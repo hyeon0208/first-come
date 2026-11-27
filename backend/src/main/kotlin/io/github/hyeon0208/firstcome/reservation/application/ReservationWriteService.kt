@@ -143,10 +143,38 @@ class ReservationWriteService(
     }
 
     // 회차의 좌석 데이터가 지워질 때 그 회차의 예매도 함께 지운다. 모듈 사이에 FK가 없어 여기서 맞춘다.
+    // 결제 대사가 아직 맞추지 않은 예매는 남긴다(결제 서버에 승인이 남았을 수 있다). 대사가 맞춘 뒤 지운다.
     @EventListener
     fun deleteReservationsOf(event: PerformancePurged) {
-        reservationSeatRepository.deleteAllByPerformanceId(event.performanceId)
-        reservationRepository.deleteAllByPerformanceId(event.performanceId)
+        deleteSettledOf(event.performanceId)
+    }
+
+    // 맞춘 예매와 그 좌석을 지운다. 예매 좌석을 먼저 지운다(예매가 없는 좌석도 함께 지워진다).
+    fun deleteSettledOf(performanceId: Long) {
+        reservationSeatRepository.deleteSettledByPerformanceId(performanceId)
+        reservationRepository.deleteSettledByPerformanceId(performanceId)
+    }
+
+    // 결제 서버에 보낸 취소가 성공했다. 결제 대사가 같은 예매를 다시 취소하지 않게 남긴다.
+    fun markPaymentCancelled(reservationId: Long) {
+        reservationRepository.findByIdForUpdate(reservationId)?.markPaymentCancelled(LocalDateTime.now(clock))
+    }
+
+    // 결제 대사: 취소가 성공한 예매를 맞춘다. 결제 대기였으면 실패로 바꾼다. 회차가 이미 지워졌으면 예매와 예매 좌석도 지운다.
+    // 확정된 예매였다면(대사의 읽는 순서상 일어나지 않아야 한다) 바꾸지 않고 ERROR로 남긴다.
+    fun settleCancelled(reservationId: Long) {
+        val reservation = reservationRepository.findByIdForUpdate(reservationId) ?: return
+        if (reservation.status == ReservationStatus.CONFIRMED) {
+            logger.error("확정된 예매의 결제를 취소함, 환불 확인 필요 reservationId={}", reservationId)
+            return
+        }
+        if (reservation.status == ReservationStatus.PENDING) reservation.fail(null)
+        reservation.markPaymentCancelled(LocalDateTime.now(clock))
+        if (performanceReadService.findPerformance(reservation.performanceId) == null) {
+            reservationSeatRepository.deleteAllByReservationId(reservationId)
+            reservationRepository.delete(reservation)
+        }
+        logger.warn("결제 대사로 맞춤 reservationId={} performanceId={}", reservationId, reservation.performanceId)
     }
 
     private fun findPreviousResult(performanceId: Long, participantNo: Int, idempotencyKey: String): ReservationResponse? {

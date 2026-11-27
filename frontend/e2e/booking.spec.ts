@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 // docker compose로 띄운 실제 서버, 화면, 모의 결제 서버, MySQL을 그대로 쓴다.
 
 async function startPractice(page: Page, difficulty: string) {
-  await page.getByRole('heading', { name: /모래시계 밴드/ }).first().click()
+  await page.getByText('모래시계 밴드 겨울 단독 공연 〈첫눈〉', { exact: true }).click()
   await page.getByText(difficulty, { exact: true }).click()
   await page.getByRole('button', { name: '연습 시작' }).click()
   // 연습 시작 10초 뒤가 예매 오픈이다. 그 전에는 버튼이 남은 시간을 보여 주며 꺼져 있다.
@@ -36,7 +36,7 @@ test('닉네임부터 내 예매까지 한 번에 끝나고, 다시 시작하면
     await expect(page.getByRole('button', { name: '시작하기' })).toHaveAttribute('aria-disabled', 'true')
     await page.getByLabel('닉네임').fill('연습생')
     await page.getByRole('button', { name: '시작하기' }).click()
-    await expect(page.getByRole('heading', { name: '공연', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '연습할 수 있는 공연' })).toBeVisible()
   })
 
   await test.step('공연을 고르고 쉬움 난이도로 연습을 시작해 예매 화면에 들어간다', async () => {
@@ -109,21 +109,25 @@ test('닉네임부터 내 예매까지 한 번에 끝나고, 다시 시작하면
   })
 })
 
-test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려움 난이도는 곧 매진된다', async ({ page }) => {
+// 어려움의 매진은 결제 전에 그만둔 가상 경쟁자(5~60초 머묾)의 좌석이 다시 팔린 뒤라 오픈 뒤 3~4분쯤 걸린다(측정 220초).
+const SOLD_OUT_TIMEOUT_MS = 420_000
+
+test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려움 난이도는 모든 좌석이 팔리면 매진된다', async ({ page }) => {
+  test.setTimeout(SOLD_OUT_TIMEOUT_MS + 180_000)
   await page.goto('/')
   await page.getByLabel('닉네임').fill('경쟁확인')
   await page.getByRole('button', { name: '시작하기' }).click()
   await startPractice(page, '어려움')
 
-  // 화면은 좌석 상태를 자동으로 다시 받지 않는다. 처음 받은 상태에서 선택 가능으로 보이는 무대 앞 좌석을 누른다.
-  // 서버가 거절하는 길은 둘이다: 이미 잡힌 좌석이라는 안내, 또는 그 좌석이 마지막이었다면 매진 안내.
-  const takenToast = page.getByText('선택하신 좌석이 이미 선점되었습니다. 다른 좌석을 선택해주세요.').last()
+  // 좌석 상태는 약 3.7초마다 다시 받으므로, 그 사이 가상 경쟁자가 가져간 좌석이 선택 가능으로 보인다. 그런 좌석을 누른다.
+  // 서버가 거절하는 길은 둘이다: 이미 잡힌 좌석이라는 대화상자, 또는 모든 좌석이 팔렸다면 매진 안내.
+  const takenDialog = page.getByRole('heading', { name: '선택하신 좌석이 이미 선점되었습니다. 다른 좌석을 선택해주세요.' })
   const soldOutDialog = page.getByText('티켓 판매 완료')
   let rejected = false
   for (let attempt = 0; attempt < 20 && !rejected; attempt++) {
     await seatMap(page).locator('[data-status="available"]').first().click({ timeout: 2_000 }).catch(() => undefined)
     await page.waitForTimeout(400)
-    rejected = (await takenToast.isVisible().catch(() => false)) || (await soldOutDialog.isVisible().catch(() => false))
+    rejected = (await takenDialog.isVisible().catch(() => false)) || (await soldOutDialog.isVisible().catch(() => false))
     // 내가 4석을 채우면 더 누를 수 없다. 비우고 계속한다.
     if (!rejected && (await page.getByRole('heading', { name: '선택 좌석 4' }).isVisible())) {
       await page.getByRole('button', { name: '전체삭제' }).click()
@@ -132,16 +136,21 @@ test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려
   }
 
   expect(rejected, '가상 경쟁자가 먼저 잡은 좌석을 눌러 거절당해야 한다').toBe(true)
+  if (await takenDialog.isVisible()) {
+    await page.getByRole('button', { name: '확인' }).click()
+    await expect(takenDialog).toBeHidden()
+  }
 
-  // 내가 잡은 좌석을 놓으면 뒤이어 들어온 가상 경쟁자가 가져간다.
-  // 어려움은 약 10초에 매진된다. 새로고침으로 좌석 상태를 다시 받으면, 내 좌석이 없을 때 매진 안내가 뜬다.
+  // 내가 잡은 좌석을 놓으면 기다리던 가상 경쟁자가 가져간다.
   await page.getByRole('button', { name: '전체삭제' }).click({ timeout: 2_000 }).catch(() => undefined)
-  await expect(async () => {
-    if (!(await page.getByText('티켓 판매 완료').isVisible())) {
-      await page.getByRole('button', { name: '좌석 상태 새로고침' }).click({ timeout: 2_000 })
-    }
-    await expect(page.getByText('티켓 판매 완료')).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout: 60_000 })
+
+  // 어려움은 약 10초에 좌석이 모두 잡힌다. 그때는 안내 없이 배치도만 모두 선택 불가가 되고, 매진은 아니다
+  // (결제 전에 그만둔 가상 경쟁자의 좌석이 다시 나올 수 있다).
+  await expect(seatMap(page).locator('[data-status="available"]')).toHaveCount(0, { timeout: 60_000 })
+  await expect(page.getByText('티켓 판매 완료')).toBeHidden()
+
+  // 그만둔 가상 경쟁자의 좌석까지 다시 팔려 모든 좌석이 확정되면 서버가 회차를 매진으로 끝내고, 자동 갱신이 매진 안내를 띄운다.
+  await expect(page.getByText('티켓 판매 완료')).toBeVisible({ timeout: SOLD_OUT_TIMEOUT_MS })
   await expect(page.getByText('아쉽게도 선택하신 회차에 준비된 티켓이 모두 판매 완료되었어요.')).toBeVisible()
 
   await page.getByRole('button', { name: '결과 보기' }).click()

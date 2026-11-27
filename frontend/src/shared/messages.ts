@@ -17,7 +17,13 @@ export const MESSAGES = {
   notOpenYet: '판매 시작 시간 이전입니다.',
   noSeatCount: '잔여석이 안내되지 않는 상품이에요.',
   waiting: {
-    notice: '잠시만 기다려 주세요. 순서가 되면 예매 화면으로 자동으로 이동합니다.',
+    checkingTitle: '대기 순서를 확인 중이에요.',
+    checkingDescription: '잠시만 기다려주세요.',
+    waitingTitle: '접속 인원이 많아 대기 중입니다. 조금만 기다려주세요.',
+    turnTitle: '고객님의 순서입니다. 예매를 진행해주세요!',
+    rank: '나의 대기순서',
+    waitingCount: (count: number) => `현재 대기인원 ${count.toLocaleString('ko-KR')}명`,
+    notices: ['새로고침 하거나 재접속 하시면 대기순서가 초기화됩니다.', '순서가 되면 예매 화면으로 자동으로 이동합니다.'],
     failed: '현재 접속이 원활하지 않습니다.',
   },
 
@@ -60,6 +66,9 @@ export const MESSAGES = {
     description: '다음 단계로 진행하지 않으면 선택한 좌석은 2분 이내에 해제되어 다른 고객이 선택할 수 있어요.',
     action: '다음 단계로 이동',
   },
+  guide: {
+    soldOut: '좌석이 모두 잡혀도 결제하지 않고 나간 사람의 좌석이 다시 나와요. 매진은 모든 좌석이 판매됐을 때예요.',
+  },
   soldOut: {
     title: '티켓 판매 완료',
     description: '아쉽게도 선택하신 회차에 준비된 티켓이 모두 판매 완료되었어요.',
@@ -95,7 +104,6 @@ export const MESSAGES = {
   },
   complete: {
     title: '예매 완료',
-    description: '예매 상세 내역을 확인해주세요.',
     failed: '예매 내역을 불러오지 못했어요.',
     paid: '결제 완료',
   },

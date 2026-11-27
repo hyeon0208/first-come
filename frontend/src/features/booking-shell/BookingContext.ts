@@ -26,6 +26,8 @@ export interface Booking {
   showSoldOut: () => void
   showTimeOver: (isPaymentCancelled: boolean) => void
   showSeatLost: () => void
+  // 예매 화면 틀의 안내 대화상자(매진, 시간 종료, 세션 만료 등)가 떠 있는가. 떠 있으면 화면은 자기 대화상자를 띄우지 않는다
+  hasNotice: boolean
 }
 
 export const BookingContext = createContext<Booking | null>(null)

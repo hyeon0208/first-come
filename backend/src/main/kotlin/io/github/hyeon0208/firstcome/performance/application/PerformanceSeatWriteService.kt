@@ -58,7 +58,7 @@ class PerformanceSeatWriteService(
         }
         if (performanceSeatRepository.preselect(performanceId, seatId, participantNo, expiresAt, now) == 0) {
             requireRule(performanceSeatRepository.existsByPerformanceIdAndSeatId(performanceId, seatId), PerformanceErrorCode.SEAT_NOT_FOUND)
-            return if (performanceSeatRepository.countAvailable(performanceId, now) == 0L) PreselectResult.SOLD_OUT else PreselectResult.TAKEN
+            return if (isSoldOut(performanceId)) PreselectResult.SOLD_OUT else PreselectResult.TAKEN
         }
         if (startsNewWindow) {
             // 좌석을 실제로 가져간 뒤에만 시계를 시작한다. 좌석 UPDATE가 영속성 컨텍스트를 비웠으므로 참가자를 다시 읽는다.
@@ -72,8 +72,9 @@ class PerformanceSeatWriteService(
         performanceSeatRepository.unpreselect(performanceId, participantNo, seatId, LocalDateTime.now(clock))
     }
 
+    // "전체삭제"는 가선점 시계도 지운다. 다음 누르는 좌석부터 7분을 새로 센다(×로 한 장씩 빼 0석이 될 때는 지우지 않는다).
     fun unpreselectAll(performanceId: Long, participantNo: Int) {
-        getParticipantForUpdate(performanceId, participantNo)
+        getParticipantForUpdate(performanceId, participantNo).clearPreselect()
         performanceSeatRepository.unpreselectAll(performanceId, participantNo, LocalDateTime.now(clock))
     }
 
@@ -94,6 +95,8 @@ class PerformanceSeatWriteService(
 
         val holdExpiresAt = participant.hold(now, bookingProperties.holdDuration)
         val heldCount = performanceSeatRepository.hold(performanceId, participantNo, holdExpiresAt, now)
+        // 하나도 바꾸지 못했다면 회차가 끝난 것이다(만료된 가선점은 위에서 걸렀다). 참가자의 시계 변경도 트랜잭션과 함께 되돌린다.
+        if (heldCount == 0) throw BusinessException(PerformanceErrorCode.SESSION_EXPIRED)
         check(heldCount == preselectedSeats.size) {
             "가선점한 좌석을 모두 선점하지 못했습니다. performanceId=$performanceId participantNo=$participantNo heldCount=$heldCount"
         }
@@ -145,6 +148,9 @@ class PerformanceSeatWriteService(
         participantRepository.findForUpdate(performanceId, participantNo)?.clearHold()
         performanceSeatRepository.releasePaying(performanceId, participantNo, LocalDateTime.now(clock))
     }
+
+    private fun isSoldOut(performanceId: Long): Boolean =
+        !performanceSeatRepository.existsByPerformanceIdAndStatusNot(performanceId, PerformanceSeatStatus.RESERVED)
 
     private fun getParticipantForUpdate(performanceId: Long, participantNo: Int): ParticipantEntity =
         participantRepository.findForUpdate(performanceId, participantNo) ?: throw BusinessException(PerformanceErrorCode.SESSION_EXPIRED)

@@ -4,6 +4,7 @@ import io.github.hyeon0208.firstcome.performance.BookingPhase
 import io.github.hyeon0208.firstcome.performance.application.dto.PriceQuantityRequest
 import io.github.hyeon0208.firstcome.performance.application.dto.ValidatePricesRequest
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
+import io.github.hyeon0208.firstcome.reservation.application.ReservationFacade
 import io.github.hyeon0208.firstcome.show.SeatGrade
 import io.github.hyeon0208.firstcome.support.error.BusinessException
 import io.github.hyeon0208.firstcome.support.test.BaseServiceTest
@@ -22,6 +23,12 @@ class BookingRuleTest : BaseServiceTest() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var performanceSeatWriteService: PerformanceSeatWriteService
+
+    @Autowired
+    private lateinit var reservationFacade: ReservationFacade
 
     private fun now(): LocalDateTime = LocalDateTime.now(testClock)
 
@@ -78,8 +85,9 @@ class BookingRuleTest : BaseServiceTest() {
                 }
             }
 
-            `when`("전부 뺐다가 1분 뒤 다시 고르면") {
-                bookingFacade.unpreselectAll(userId, performanceId)
+            `when`("×로 한 장씩 모두 뺐다가 1분 뒤 다시 고르면") {
+                bookingFacade.unpreselect(userId, performanceId, 1)
+                bookingFacade.unpreselect(userId, performanceId, 2)
                 testClock.advance(Duration.ofMinutes(1))
                 val again = bookingFacade.preselect(userId, performanceId, 3)
 
@@ -101,6 +109,25 @@ class BookingRuleTest : BaseServiceTest() {
                 }
                 then("다시 고르는 첫 좌석부터 7분을 새로 센다") {
                     bookingFacade.preselect(userId, performanceId, 5).preselectExpiresAt shouldBe now().plusMinutes(7)
+                }
+            }
+        }
+
+        given("사용자가 좌석을 누르고 1분 뒤 전체삭제했을 때") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.enterPerformance(userId)
+            bookingFacade.preselect(userId, performanceId, 1)
+            bookingFacade.preselect(userId, performanceId, 2)
+            testClock.advance(Duration.ofMinutes(1))
+            bookingFacade.unpreselectAll(userId, performanceId)
+
+            `when`("1분 뒤 다시 고르면") {
+                testClock.advance(Duration.ofMinutes(1))
+                val again = bookingFacade.preselect(userId, performanceId, 3)
+
+                then("그 좌석부터 7분을 새로 센다") {
+                    again.preselectExpiresAt shouldBe now().plusMinutes(7)
+                    fixture.seatState(performanceId, 3) shouldBe SeatState("PRESELECTED", 0, now().plusMinutes(7))
                 }
             }
         }
@@ -258,6 +285,76 @@ class BookingRuleTest : BaseServiceTest() {
             }
         }
 
+        given("다른 참가자들이 모든 좌석을 가져갔지만 한 좌석은 아직 결제하지 않고 쥐고 있을 때") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.enterPerformance(userId)
+            fixture.holdSeatsAs(performanceId, participantNo = 1, listOf(1))
+            jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 2 WHERE performance_id = ? AND seat_id <> 1", performanceId)
+
+            `when`("좌석 상태를 받으면") {
+                val statuses = bookingFacade.getSeatStatuses(userId, performanceId)
+
+                then("선택 가능한 좌석은 없지만 매진이 아니고 회차는 진행 중이다") {
+                    statuses.unavailableSeatIds.size shouldBe 1_008
+                    statuses.soldOut shouldBe false
+                    fixture.performanceResult(performanceId) shouldBe null
+                }
+            }
+
+            `when`("사용자가 좌석을 누르면") {
+                then("매진이 아니라 SEAT_TAKEN으로 거절된다") {
+                    errorCodeOf { bookingFacade.preselect(userId, performanceId, 1) } shouldBe PerformanceErrorCode.SEAT_TAKEN
+                    fixture.performanceResult(performanceId) shouldBe null
+                }
+            }
+
+            `when`("쥐고 있던 참가자가 그 좌석을 놓으면") {
+                performanceSeatWriteService.releaseHold(performanceId, participantNo = 1)
+
+                then("사용자가 그 좌석을 가져갈 수 있다") {
+                    bookingFacade.preselect(userId, performanceId, 1).mySeatIds shouldBe listOf(1L)
+                }
+            }
+        }
+
+        given("다른 참가자가 마지막으로 남은 좌석을 선점했을 때") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.enterPerformance(userId)
+            fixture.holdSeatsAs(performanceId, participantNo = 1, listOf(1))
+            jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 2 WHERE performance_id = ? AND seat_id <> 1", performanceId)
+            testClock.advance(Duration.ofSeconds(30))
+
+            `when`("그 참가자가 결제해 마지막 좌석이 확정되면") {
+                reservationFacade.reserve(performanceId, 1, "last-seat")
+
+                then("사용자의 요청이 없어도 서버가 그 순간 회차를 매진으로 끝낸다") {
+                    fixture.performanceResult(performanceId) shouldBe "SOLD_OUT"
+                    jdbcTemplate.queryForObject("SELECT elapsed_seconds FROM records WHERE user_id = ?", Long::class.java, userId) shouldBe 30L
+                }
+                then("사용자의 다음 요청은 SOLD_OUT으로 거절된다") {
+                    errorCodeOf { bookingFacade.getSeatStatuses(userId, performanceId) } shouldBe PerformanceErrorCode.SOLD_OUT
+                    errorCodeOf { bookingFacade.preselect(userId, performanceId, 1) } shouldBe PerformanceErrorCode.SOLD_OUT
+                }
+            }
+        }
+
+        given("사용자가 선점한 마지막 좌석의 예매 가능 시간이 끝나도록 결제하지 않았을 때") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.enterPerformance(userId)
+            fixture.holdSeats(userId, performanceId, listOf(1))
+            jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 2 WHERE performance_id = ? AND seat_id <> 1", performanceId)
+            testClock.advance(Duration.ofMinutes(7).plusSeconds(1))
+
+            `when`("다른 참가자가 그 좌석을 가져가 결제해 모든 좌석이 확정되면") {
+                fixture.holdSeatsAs(performanceId, participantNo = 1, listOf(1))
+                reservationFacade.reserve(performanceId, 1, "expired-seat")
+
+                then("회차의 결과는 매진이 아니라 시간 초과다(사용자의 시간이 먼저 끝났다)") {
+                    fixture.performanceResult(performanceId) shouldBe "TIMEOUT"
+                }
+            }
+        }
+
         given("다른 참가자들이 내 좌석 말고 모든 좌석을 가져갔을 때") {
             val userId = fixture.createUser()
             val performanceId = fixture.enterPerformance(userId)
@@ -265,7 +362,7 @@ class BookingRuleTest : BaseServiceTest() {
             jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 1 WHERE performance_id = ? AND seat_id <> 1", performanceId)
 
             `when`("사용자가 다른 좌석을 눌러 거절당해도") {
-                then("내 좌석이 있으므로 매진으로 끝내지 않고 SEAT_TAKEN으로 답한다") {
+                then("내가 쥔 좌석이 있어 매진이 아니므로 SEAT_TAKEN으로 답한다") {
                     errorCodeOf { bookingFacade.preselect(userId, performanceId, 2) } shouldBe PerformanceErrorCode.SEAT_TAKEN
                     fixture.performanceResult(performanceId) shouldBe null
                 }

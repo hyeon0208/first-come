@@ -68,25 +68,39 @@ competitor:
   # 선택 완료 뒤 결제를 누르기까지
   checkout-delay-min: 500ms
   checkout-delay-max: 1500ms
-  # 좌석은 1,008석이다. sold-out-seconds는 화면에 보여 주는 매진까지의 대략적인 시간이고, 비우면 매진되지 않는 난이도다.
-  # 값은 가상 경쟁자만 돌려 잰 것이다(DifficultyCalibrationTest, 2026-11-25에 두 번: 보통 98.7초·93.4초, 어려움 10.6초·10.3초).
+  # 결제 전에 그만두는 가상 경쟁자가 그 단계에 머무는 시간. 지나면 쥔 좌석을 바로 놓고 떠난다
+  quit-delay-min: 5s
+  quit-delay-max: 60s
+  # 한 장도 잡지 못한 가상 경쟁자가 좌석을 다시 보는 간격(화면의 좌석 상태 자동 갱신과 같다)
+  refresh-interval: 3700ms
+  # 좌석은 1,008석이다. quit-rate는 결제 전에 그만두는 가상 경쟁자의 비율이다.
+  # all-taken-seconds는 화면에 보여 주는 "좌석이 모두 잡히는"(선택 가능한 좌석이 처음 0이 되는) 대략적인 시간이고, 비우면 매진되지 않는 난이도다.
+  # 값은 가상 경쟁자만 돌려 잰 것이다(DifficultyCalibrationTest, 2026-11-27 포기하는 경쟁자를 넣은 뒤).
+  # 어려움: 좌석이 모두 잡힘 10.3초·11.2초·12.0초, 매진 220.5초·177.7초·139.6초.
+  # 보통(700명·155초): 좌석이 모두 잡힘 96.5초, 매진 139.8초. 500명·2분은 114.7초에 모두 잡혔지만 사 갈 경쟁자가 모자라 12석이 남았고(매진 안 됨),
+  # 700명·145초는 89.9초였다. 매진된 순간에도 아직 못 산 결제할 경쟁자가 보통 180명, 어려움 250명 남아 있었다.
   difficulties:
     easy:
       count: 200
       arrival-window: 5m
-      sold-out-seconds:
+      quit-rate: 0.1
+      all-taken-seconds:
     normal:
-      count: 500
-      arrival-window: 2m
-      sold-out-seconds: 100
+      count: 700
+      arrival-window: 155s
+      quit-rate: 0.15
+      all-taken-seconds: 100
     hard:
       count: 1000
       arrival-window: 25s
-      sold-out-seconds: 10
+      quit-rate: 0.2
+      all-taken-seconds: 10
 
 reservation:
   # 장당 예매수수료
   fee-per-ticket: 2000
+  # 결제 대사(확정되지 않은 예매의 결제 취소) 간격
+  reconcile-interval: 30s
 
 session:
   cookie-secure: false

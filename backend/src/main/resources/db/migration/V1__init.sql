@@ -77,6 +77,17 @@ CREATE TABLE show_seat_prices
 
 -- performance -----------------------------------------------------------------------------------
 
+-- 회차 만들기 잠금: 행 하나만 있다. 회차를 만들 때 이 행을 쓰기 잠금으로 잡은 뒤 진행 중 회차를 세어,
+-- 동시에 시작해도 동시 연습 상한을 넘지 않게 한다(센 뒤 넣는 사이에 다른 요청이 끼어들지 못한다).
+CREATE TABLE performance_creation_lock
+(
+    id TINYINT NOT NULL,
+    PRIMARY KEY (id)
+);
+
+INSERT INTO performance_creation_lock (id)
+VALUES (1);
+
 -- 회차: 사용자가 연습을 시작할 때 그 사용자만을 위해 만들어지는 한 번의 판매.
 -- active_user_id는 진행 중일 때만 사용자 id이고 끝나면 NULL이다. UNIQUE는 NULL끼리 겹쳐도 막지 않으므로
 -- 한 사용자의 진행 중 회차만 하나로 막는다.
@@ -160,6 +171,8 @@ CREATE TABLE reservations
     fee_amount             BIGINT      NOT NULL,
     payment_transaction_id VARCHAR(64) NULL,
     confirmed_at           DATETIME(6) NULL,
+    -- 결제 서버에 이 예매 번호로 보낸 취소가 성공한 시각. 결제 대사가 "맞춘 예매"를 가리는 데 쓴다.
+    payment_cancelled_at   DATETIME(6) NULL,
     created_at             DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at             DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),

@@ -12,12 +12,16 @@ data class CompetitorProperties(
     val pressIntervalMax: Duration,
     val checkoutDelayMin: Duration,
     val checkoutDelayMax: Duration,
+    val quitDelayMin: Duration,
+    val quitDelayMax: Duration,
+    val refreshInterval: Duration,
     val difficulties: Map<Difficulty, DifficultySetting>,
 ) {
     data class DifficultySetting(
         val count: Int,
         val arrivalWindow: Duration,
-        val soldOutSeconds: Long?,
+        val quitRate: Double,
+        val allTakenSeconds: Long?,
     )
 
     fun settingOf(difficulty: Difficulty): DifficultySetting =

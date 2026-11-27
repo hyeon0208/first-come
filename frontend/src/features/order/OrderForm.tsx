@@ -1,5 +1,6 @@
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
+import { Divider } from '@astryxdesign/core/Divider'
 import { Heading } from '@astryxdesign/core/Heading'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
@@ -18,7 +19,8 @@ export function OrderForm({ nickname, quote, onSubmit }: { nickname: string; quo
   const isAllAgreed = hasAgreedAll(agreed)
 
   return (
-    <VStack gap={5}>
+    // 구역마다 1px 구분선, 구역 사이 32px(design 8장).
+    <VStack gap={8}>
       <VStack gap={2}>
         <Heading level={2}>{MESSAGES.order.booker}</Heading>
         <MetadataList columns="single">
@@ -27,13 +29,16 @@ export function OrderForm({ nickname, quote, onSubmit }: { nickname: string; quo
           <MetadataListItem label={MESSAGES.payment.ticketAmount}>{formatWon(quote.ticketAmount)}</MetadataListItem>
         </MetadataList>
       </VStack>
+      <Divider />
       <RadioList label={MESSAGES.order.pickup} value="onSite" onChange={() => undefined}>
         <RadioListItem label={MESSAGES.order.pickupOnSite} value="onSite" />
       </RadioList>
+      <Divider />
       <VStack gap={2}>
         <Heading level={2}>{MESSAGES.order.notice}</Heading>
         <Text color="secondary">{MESSAGES.order.noticeBody}</Text>
       </VStack>
+      <Divider />
       <VStack gap={2}>
         <CheckboxList label={MESSAGES.order.terms} value={isAllAgreed ? ['all'] : []} onChange={(values) => setAgreed(values.includes('all') ? [...REQUIRED_TERMS] : [])}>
           <CheckboxListItem label={MESSAGES.order.agreeAll} value="all" />

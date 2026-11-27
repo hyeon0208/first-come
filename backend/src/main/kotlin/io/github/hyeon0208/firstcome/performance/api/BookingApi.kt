@@ -47,7 +47,7 @@ interface BookingApi {
     )
     @ApiResponse(
         responseCode = "409",
-        description = "SEAT_TAKEN(다른 참가자가 이미 가져감), SOLD_OUT(이미 가져간 좌석이고 남은 좌석도 없음. 회차가 매진으로 끝남), ALREADY_HOLDING",
+        description = "SEAT_TAKEN(다른 참가자가 이미 가져감), SOLD_OUT(모든 좌석이 예매 완료. 회차가 매진으로 끝남. 매진으로 끝난 회차에는 다른 요청도 이 코드로 거절한다), ALREADY_HOLDING",
         content = [Content(schema = Schema(implementation = ErrorResponse::class))],
     )
     fun preselect(userId: Long, performanceId: Long, seatId: Long): BookingStateResponse

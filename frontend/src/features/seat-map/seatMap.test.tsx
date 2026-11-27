@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { act, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../shared/api/client'
@@ -74,22 +75,64 @@ describe('SeatMap', () => {
   })
 })
 
+describe('SeatMap 키보드', () => {
+  const seats = [seat(1), seat(2), seat(3)]
+  const prices = [{ grade: 'R' as const, name: 'R석', price: 132_000 }]
+
+  it('배치도 전체가 Tab 정지점 하나이고, 방향키로 선택 불가 좌석을 건너뛰어 옆 좌석으로 간다', async () => {
+    const user = userEvent.setup()
+    const onSeatPress = vi.fn()
+    renderWithTheme(
+      <SeatMap
+        seats={seats}
+        prices={prices}
+        unavailableSeatIds={new Set([2])}
+        mySeatIds={new Set()}
+        pendingSeatId={null}
+        isInteractive
+        isRefreshing={false}
+        onSeatPress={onSeatPress}
+        onRefresh={vi.fn()}
+      />,
+    )
+    const first = screen.getByRole('button', { name: '1층 B구역 3열 1번, R석, 선택 가능' })
+    const third = screen.getByRole('button', { name: '1층 B구역 3열 3번, R석, 선택 가능' })
+    expect(first).toHaveAttribute('tabindex', '0')
+    expect(third).toHaveAttribute('tabindex', '-1')
+
+    first.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(third).toHaveFocus()
+    expect(third).toHaveAttribute('tabindex', '0')
+    expect(first).toHaveAttribute('tabindex', '-1')
+
+    await user.keyboard('{Enter}')
+    expect(onSeatPress).toHaveBeenCalledWith(seats[2])
+  })
+})
+
 describe('좌석 단계의 동작', () => {
   const notify = vi.fn()
   const applyState = vi.fn()
   const reportError = vi.fn()
   const onSoldOut = vi.fn()
+  const alert = vi.fn()
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.useRealTimers()
+    alert.mockReset()
+    reportError.mockReset()
     notify.mockReset()
     applyState.mockReset()
     onSoldOut.mockReset()
     vi.spyOn(api, 'getSeatStatuses').mockResolvedValue({ unavailableSeatIds: [9], mySeatIds: [], soldOut: false })
   })
 
-  function render(mySeatIds: number[]) {
-    return renderHook(() => useSeatSelection({ runId: 1, mySeatIds, preselectEndsAt: null, applyState, notify, reportError, onSoldOut }))
+  function render(mySeatIds: number[], isPolling = false) {
+    return renderHook(() =>
+      useSeatSelection({ runId: 1, mySeatIds, preselectEndsAt: null, applyState, notify, reportError, onSoldOut, alert, isPolling }),
+    )
   }
 
   it('들어올 때 좌석 상태를 한 번 받는다', async () => {
@@ -121,15 +164,89 @@ describe('좌석 단계의 동작', () => {
     expect(notify).toHaveBeenCalledWith('선택 가능한 매수를 초과했어요.')
   })
 
-  it('이미 잡힌 좌석이면 알리고, 그 좌석을 바로 선택 불가로 바꾼다', async () => {
+  it('이미 잡힌 좌석이면 대화상자로 알리고, 그 좌석을 바로 선택 불가로 바꾼다', async () => {
     vi.spyOn(api, 'preselect').mockRejectedValue(new ApiError(409, 'SEAT_TAKEN', ''))
     const { result } = render([])
     await waitFor(() => expect(result.current.hasLoaded).toBe(true))
 
     await act(() => result.current.pressSeat(seat(1)))
 
-    expect(notify).toHaveBeenCalledWith('선택하신 좌석이 이미 선점되었습니다. 다른 좌석을 선택해주세요.')
+    expect(alert).toHaveBeenCalledWith('선택하신 좌석이 이미 선점되었습니다. 다른 좌석을 선택해주세요.')
+    expect(notify).not.toHaveBeenCalled()
     expect(result.current.unavailableSeatIds.has(1)).toBe(true)
+  })
+
+  it('좌석 단계에서는 약 3.7초마다 좌석 상태를 자동으로 다시 받아 색을 바꾼다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { result } = render([], true)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(api.getSeatStatuses).toHaveBeenCalledTimes(1)
+
+    vi.mocked(api.getSeatStatuses).mockClear().mockResolvedValue({ unavailableSeatIds: [9, 10], mySeatIds: [], soldOut: false })
+    await act(() => vi.advanceTimersByTimeAsync(3_699))
+    expect(api.getSeatStatuses).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(api.getSeatStatuses).toHaveBeenCalledTimes(1)
+    expect(result.current.unavailableSeatIds.has(10)).toBe(true)
+    expect(result.current.isRefreshing).toBe(false)
+
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+    expect(api.getSeatStatuses).toHaveBeenCalledTimes(2)
+  })
+
+  it('자동 갱신이 실패해도 알리지 않고 다음 차례에 다시 받는다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    render([], true)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const statuses = vi.mocked(api.getSeatStatuses).mockClear().mockRejectedValueOnce(new ApiError(500, 'INTERNAL', ''))
+
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+    expect(notify).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+    expect(statuses).toHaveBeenCalledTimes(2)
+  })
+
+  it('새로고침 중에 누른 좌석이 거절되면, 그 전에 보낸 새로고침 응답으로 좌석을 되돌리지 않는다', async () => {
+    const { result } = render([])
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true))
+    let answer: (value: { unavailableSeatIds: number[]; mySeatIds: number[]; soldOut: boolean }) => void = () => undefined
+    vi.mocked(api.getSeatStatuses).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    vi.spyOn(api, 'preselect').mockRejectedValue(new ApiError(409, 'SEAT_TAKEN', ''))
+
+    let refreshing: Promise<unknown> = Promise.resolve()
+    act(() => void (refreshing = result.current.refresh()))
+    await act(() => result.current.pressSeat(seat(1)))
+    await act(async () => {
+      answer({ unavailableSeatIds: [9], mySeatIds: [], soldOut: false })
+      await refreshing
+    })
+
+    expect(result.current.unavailableSeatIds.has(1)).toBe(true)
+    expect(result.current.isRefreshing).toBe(false)
+  })
+
+  it('새로고침 중에 도착한 자동 갱신 응답이 매진을 알리면, 낡은 응답이어도 매진은 알린다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { result } = render([], true)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    // 새로고침은 응답을 늦게 받는다(그사이 서버는 매진으로 회차를 끝낸다).
+    vi.mocked(api.getSeatStatuses)
+      .mockClear()
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValueOnce({ unavailableSeatIds: [1, 2, 9], mySeatIds: [], soldOut: true })
+    act(() => void result.current.refresh())
+
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+
+    expect(onSoldOut).toHaveBeenCalledOnce()
+  })
+
+  it('가격 단계부터는(자동 갱신을 끄면) 다시 받지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    render([], false)
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(api.getSeatStatuses).toHaveBeenCalledOnce()
   })
 
   it('내 좌석을 다시 누르면 가선점을 푼다', async () => {
@@ -156,9 +273,37 @@ describe('좌석 단계의 동작', () => {
     await act(async () => finish(state([1])))
   })
 
-  it('매진이고 내 좌석이 없으면 매진을 알린다', async () => {
+  it('매진(모든 좌석 판매)이면 매진을 알린다', async () => {
     vi.spyOn(api, 'getSeatStatuses').mockResolvedValue({ unavailableSeatIds: [1, 2], mySeatIds: [], soldOut: true })
     render([])
     await waitFor(() => expect(onSoldOut).toHaveBeenCalledOnce())
+  })
+
+  it('좌석이 모두 잡혔어도 매진이 아니면 알리지 않고 자동 갱신을 계속해, 놓인 좌석이 다시 선택 가능으로 돌아온다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.mocked(api.getSeatStatuses)
+      .mockReset()
+      .mockResolvedValueOnce({ unavailableSeatIds: [1, 2], mySeatIds: [], soldOut: false })
+      .mockResolvedValueOnce({ unavailableSeatIds: [2], mySeatIds: [], soldOut: false })
+    const { result } = render([], true)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current.unavailableSeatIds).toEqual(new Set([1, 2]))
+
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+
+    expect(result.current.unavailableSeatIds).toEqual(new Set([2]))
+    expect(onSoldOut).not.toHaveBeenCalled()
+  })
+
+  it('자동 갱신이 SOLD_OUT으로 거절되면(서버가 회차를 매진으로 끝냄) 매진을 알린다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { result } = render([], true)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current.hasLoaded).toBe(true)
+    vi.mocked(api.getSeatStatuses).mockRejectedValueOnce(new ApiError(409, 'SOLD_OUT', ''))
+
+    await act(() => vi.advanceTimersByTimeAsync(3_700))
+
+    expect(onSoldOut).toHaveBeenCalledOnce()
   })
 })
