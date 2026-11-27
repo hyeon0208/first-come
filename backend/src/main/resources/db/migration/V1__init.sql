@@ -103,6 +103,7 @@ CREATE TABLE performances
     active_user_id            BIGINT      NULL,
     open_at                   DATETIME(6) NOT NULL,
     start_at                  DATETIME(6) NOT NULL,
+    queue_joined_at           DATETIME(6) NULL,
     entered_at                DATETIME(6) NULL,
     seat_selection_expires_at DATETIME(6) NULL,
     ended_at                  DATETIME(6) NULL,

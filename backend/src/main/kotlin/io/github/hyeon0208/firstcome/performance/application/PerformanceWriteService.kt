@@ -8,10 +8,12 @@ import io.github.hyeon0208.firstcome.performance.PerformanceResult
 import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceCheckResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceResponse
+import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
 import io.github.hyeon0208.firstcome.performance.domain.ParticipantEntity
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceEntity
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceSeatStatus
+import io.github.hyeon0208.firstcome.performance.domain.QueueCurve
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceStatus
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaParticipantRepository
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceRepository
@@ -19,8 +21,10 @@ import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceSe
 import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceCreationLock
 import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceSeatJdbcRepository
 import io.github.hyeon0208.firstcome.show.application.ShowReadService
+import io.github.hyeon0208.firstcome.support.error.BusinessException
 import io.github.hyeon0208.firstcome.support.error.requireRule
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.random.Random
@@ -108,11 +112,60 @@ class PerformanceWriteService(
         }
     }
 
-    fun enter(performanceId: Long): PerformanceResponse {
+    // 예매하기를 누른다: 회차 안 대기열에 선다. 줄 번호가 입장 풀 안이면 그 자리에서 좌석 화면에 들어간다.
+    // 다시 누르면 그 시각으로 다시 서서 줄 맨 뒤로 간다. 이미 들어갔으면 그대로다.
+    fun joinQueue(performanceId: Long): QueueResponse {
         val now = LocalDateTime.now(clock)
-        val performance = checkNotNull(performanceRepository.findByIdForUpdate(performanceId)) { "회차가 없습니다. performanceId=$performanceId" }
-        performance.enter(now, bookingProperties.seatSelectionDuration)
-        return PerformanceResponse.of(performance, now)
+        val performance = getActiveForUpdate(performanceId)
+        performance.joinQueue(now)
+        return admitIfDue(performance, now).also {
+            logger.info(
+                "대기열 performanceId={} pressedSeconds={} lineNumber={} status={}",
+                performance.id,
+                it.pressedSeconds,
+                it.lineNumber,
+                it.status,
+            )
+        }
+    }
+
+    // 대기순서를 묻는다. 0 이하가 됐으면 좌석 화면에 들여보낸다(좌석 선택 시간이 이때 시작된다).
+    fun checkQueue(performanceId: Long): QueueResponse {
+        val now = LocalDateTime.now(clock)
+        val performance = getActiveForUpdate(performanceId)
+        requireRule(performance.queueJoinedAt != null, PerformanceErrorCode.NOT_ENTERED)
+        return admitIfDue(performance, now)
+    }
+
+    // 진행 중인지는 요청 앞에서 확인했지만(BookingFacade.requireActive), 그 뒤 회차 행을 잠그기 전에 끝났을 수 있다.
+    private fun getActiveForUpdate(performanceId: Long): PerformanceEntity {
+        val performance = performanceRepository.findByIdForUpdate(performanceId) ?: throw BusinessException(PerformanceErrorCode.SESSION_EXPIRED)
+        if (!performance.isActive) {
+            throw BusinessException(if (performance.result == PerformanceResult.SOLD_OUT) PerformanceErrorCode.SOLD_OUT else PerformanceErrorCode.SESSION_EXPIRED)
+        }
+        return performance
+    }
+
+    private fun admitIfDue(performance: PerformanceEntity, now: LocalDateTime): QueueResponse {
+        val setting = bookingProperties.queue.difficulties.getValue(performance.difficulty)
+        val curve = QueueCurve(setting.length, setting.tau.toNanos() / 1e9, setting.drainRate, bookingProperties.queue.poolSize, performance.seed)
+        val pressedSeconds = performance.queueJoinedSeconds()
+        val nowSeconds = Duration.between(performance.openAt, now).toNanos() / 1e9
+        val lineNumber = curve.lineNumber(pressedSeconds)
+        val position = curve.position(lineNumber, nowSeconds)
+        if (!performance.isEntered && position <= 0) {
+            performance.enter(now, bookingProperties.seatSelectionDuration)
+            logger.info("입장 performanceId={} lineNumber={} waitedSeconds={}", performance.id, lineNumber, nowSeconds - pressedSeconds)
+        }
+        return QueueResponse(
+            status = if (performance.isEntered) QueueResponse.Status.ENTERED else QueueResponse.Status.WAITING,
+            position = if (performance.isEntered) 0 else position,
+            // 줄에 선 가상 대기자 수에 나는 들어 있지 않다. 내가 줄에 있는 동안에는 나까지 센다(내 대기순서보다 작지 않다).
+            waitingCount = if (performance.isEntered) curve.waitingCount(nowSeconds) else maxOf(curve.waitingCount(nowSeconds), position),
+            initialPosition = curve.position(lineNumber, pressedSeconds).coerceAtLeast(0),
+            lineNumber = lineNumber,
+            pressedSeconds = pressedSeconds,
+        )
     }
 
     // 진행 중인 회차를 중단으로 끝낸다. 진행 중인 회차가 없으면 아무 일도 하지 않는다.
@@ -167,7 +220,7 @@ class PerformanceWriteService(
     }
 
     // 제한 시간이 지났는지 판정한다.
-    // - 입장 전: 오픈 뒤 일정 시간 안에 들어오지 않으면 중단
+    // - 입장 전: 오픈 뒤 일정 시간 안에 예매하기를 누르지 않으면 시간 초과. 줄에서 기다리는 회차는 입장하거나 매진으로 끝난다
     // - 선점 전: 좌석 선택 시간이 끝나면 시간 초과
     // - 선점 뒤: 예매 가능 시간이 끝나면 시간 초과. 좌석 선택 시간이 끝나도 선점 중이면 예매 가능 시간을 끝까지 준다.
     //   결제 중이면 확정 단계가 결과를 정하도록 기다리되, 결제 결과가 끝내 오지 않으면 유예 시간 뒤에 끝낸다.
@@ -176,7 +229,10 @@ class PerformanceWriteService(
             return
         }
         if (!performance.isEntered) {
-            if (performance.isEnterGraceOverAt(now, bookingProperties.enterGrace)) end(performance, PerformanceResult.ABANDONED, now)
+            if (performance.isEnterGraceOverAt(now, bookingProperties.enterGrace)) end(performance, PerformanceResult.TIMEOUT, now)
+            // 줄에 선 회차는 차례가 되면 묻지 않아도 들여보낸다. 그래야 줄에 선 채 화면을 닫은 회차도
+            // 좌석 선택 시간이 흘러 시간 초과로 끝나고, 연습 자리를 붙잡지 않는다.
+            if (performance.isActive && performance.queueJoinedAt != null) admitIfDue(performance, now)
             return
         }
         val holdExpiresAt = participantRepository.findByPerformanceIdAndParticipantNo(performance.id, ParticipantNo.USER)?.holdExpiresAt

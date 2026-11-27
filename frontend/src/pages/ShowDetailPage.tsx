@@ -178,6 +178,7 @@ function ShowInfo({ show, showDate, showTime, openAt }: { show: Show; showDate: 
           <MetadataListItem label="가선점">7분 (좌석은 누르는 순간 가선점)</MetadataListItem>
           <MetadataListItem label="예매 가능 시간">7분</MetadataListItem>
           <MetadataListItem label="매수 제한">1인 4매</MetadataListItem>
+          <MetadataListItem label="대기순서">{MESSAGES.guide.queue}</MetadataListItem>
           <MetadataListItem label="매진">{MESSAGES.guide.soldOut}</MetadataListItem>
         </MetadataList>
       )}

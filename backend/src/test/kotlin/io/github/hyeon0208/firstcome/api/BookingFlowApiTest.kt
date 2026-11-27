@@ -72,6 +72,8 @@ class BookingFlowApiTest : BaseControllerTest() {
                         jsonPath("$[*].competitorCount") { value(org.hamcrest.Matchers.contains(200, 700, 1000)) }
                         jsonPath("$[0].allTakenSeconds") { value(null) }
                         jsonPath("$[2].allTakenSeconds") { value(10) }
+                        jsonPath("$[*].queueLength") { value(org.hamcrest.Matchers.contains(200, 30000, 300000)) }
+                        jsonPath("$[*].queueWaits") { value(org.hamcrest.Matchers.contains(false, true, true)) }
                     }
                 }
             }

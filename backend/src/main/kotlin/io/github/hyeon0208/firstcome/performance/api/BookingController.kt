@@ -3,6 +3,7 @@ package io.github.hyeon0208.firstcome.performance.api
 import io.github.hyeon0208.firstcome.performance.application.BookingFacade
 import io.github.hyeon0208.firstcome.performance.application.dto.BookingStateResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.HoldResponse
+import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.SeatStatusesResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.ValidatePricesRequest
 import io.github.hyeon0208.firstcome.support.web.CurrentUserId
@@ -24,8 +25,12 @@ class BookingController(
     private val bookingFacade: BookingFacade,
 ) : BookingApi {
     @PostMapping("/enter")
-    override fun enter(@CurrentUserId userId: Long, @RequestHeader(PracticeRunHeader.NAME) performanceId: Long): BookingStateResponse =
+    override fun enter(@CurrentUserId userId: Long, @RequestHeader(PracticeRunHeader.NAME) performanceId: Long): QueueResponse =
         bookingFacade.enter(userId, performanceId)
+
+    @GetMapping("/queue")
+    override fun getQueue(@CurrentUserId userId: Long, @RequestHeader(PracticeRunHeader.NAME) performanceId: Long): QueueResponse =
+        bookingFacade.getQueue(userId, performanceId)
 
     @GetMapping("/state")
     override fun getState(@CurrentUserId userId: Long, @RequestHeader(PracticeRunHeader.NAME) performanceId: Long): BookingStateResponse =

@@ -49,7 +49,8 @@ class BookingRuleTest : BaseServiceTest() {
 
             `when`("오픈 시각에 들어오면") {
                 testClock.advance(Duration.ofSeconds(1))
-                val state = bookingFacade.enter(userId, performanceId)
+                bookingFacade.enter(userId, performanceId)
+                val state = bookingFacade.getState(userId, performanceId)
 
                 then("그 순간부터 좌석 선택 시간 10분이 흐른다") {
                     state.seatSelectionExpiresAt shouldBe now().plusMinutes(10)
@@ -60,7 +61,8 @@ class BookingRuleTest : BaseServiceTest() {
             `when`("3분 뒤 예매 화면에 다시 들어와도") {
                 val enteredAt = now()
                 testClock.advance(Duration.ofMinutes(3))
-                val state = bookingFacade.enter(userId, performanceId)
+                bookingFacade.enter(userId, performanceId)
+                val state = bookingFacade.getState(userId, performanceId)
 
                 then("좌석 선택 시간은 처음 들어온 순간부터 10분 그대로다") {
                     state.seatSelectionExpiresAt shouldBe enteredAt.plusMinutes(10)

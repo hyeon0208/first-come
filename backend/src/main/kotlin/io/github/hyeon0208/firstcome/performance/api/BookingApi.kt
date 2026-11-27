@@ -2,6 +2,7 @@ package io.github.hyeon0208.firstcome.performance.api
 
 import io.github.hyeon0208.firstcome.performance.application.dto.BookingStateResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.HoldResponse
+import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.SeatStatusesResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.ValidatePricesRequest
 import io.github.hyeon0208.firstcome.support.error.ErrorResponse
@@ -15,14 +16,27 @@ import io.swagger.v3.oas.annotations.tags.Tag
 // 아니면 410 SESSION_EXPIRED, 제한 시간이 지나 끝났으면 410 TIME_OVER로 답한다.
 @Tag(name = "Booking", description = "예매 화면: 입장, 좌석 가선점, 선택 완료(선점)")
 interface BookingApi {
-    @Operation(summary = "예매 화면 입장", description = "좌석 선택 시간 10분이 이때 시작된다. 다시 들어와도 시계는 처음 그대로다.")
-    @ApiResponse(responseCode = "200", description = "입장")
+    @Operation(
+        summary = "예매하기(회차 안 대기열에 서기)",
+        description = "받은 시각으로 줄 번호가 정해진다. 줄 번호가 입장 풀 안이면 바로 ENTERED이고 좌석 선택 시간 10분이 시작된다. " +
+            "아니면 WAITING이고 대기순서를 1초마다 묻는다. 줄에서 다시 부르면 그 시각으로 다시 서서 맨 뒤로 간다. 이미 입장했으면 그대로다.",
+    )
+    @ApiResponse(responseCode = "200", description = "줄 상태")
     @ApiResponse(
         responseCode = "409",
         description = "NOT_OPEN_YET(예매 오픈 시각 전)",
         content = [Content(schema = Schema(implementation = ErrorResponse::class))],
     )
-    fun enter(userId: Long, performanceId: Long): BookingStateResponse
+    fun enter(userId: Long, performanceId: Long): QueueResponse
+
+    @Operation(summary = "대기순서", description = "나의 대기순서가 0 이하가 된 조회에서 ENTERED로 바뀌고 좌석 선택 시간 10분이 시작된다.")
+    @ApiResponse(responseCode = "200", description = "줄 상태")
+    @ApiResponse(
+        responseCode = "409",
+        description = "NOT_ENTERED(예매하기를 누르지 않음), SOLD_OUT(기다리는 사이 매진)",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+    )
+    fun getQueue(userId: Long, performanceId: Long): QueueResponse
 
     @Operation(summary = "내 예매 상태", description = "단계, 내 좌석, 타이머가 끝나는 시각과 서버 시각.")
     @ApiResponse(responseCode = "200", description = "조회 성공")

@@ -10,14 +10,19 @@ data class DifficultyResponse(
     val competitorCount: Int,
     val arrivalSeconds: Long,
     val allTakenSeconds: Long?,
+    // 회차 안 대기열에 모두 서면 몇 명인가. 입장 풀보다 짧으면 기다리지 않는다.
+    val queueLength: Int,
+    val queueWaits: Boolean,
 ) {
     companion object {
-        fun of(difficulty: Difficulty, setting: CompetitorProperties.DifficultySetting): DifficultyResponse =
+        fun of(difficulty: Difficulty, setting: CompetitorProperties.DifficultySetting, queueLength: Int, queuePoolSize: Int): DifficultyResponse =
             DifficultyResponse(
                 difficulty = difficulty,
                 competitorCount = setting.count,
                 arrivalSeconds = setting.arrivalWindow.toSeconds(),
                 allTakenSeconds = setting.allTakenSeconds,
+                queueLength = queueLength,
+                queueWaits = queueLength > queuePoolSize,
             )
     }
 }

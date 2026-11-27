@@ -18,6 +18,9 @@ const DIFFICULTY = __ENV.DIFFICULTY || 'HARD'
 // 입장한 뒤 좌석을 누르기 전에 쉬는 초. 0이면 기계처럼 곧바로 누른다.
 // 사람은 좌석을 고르는 데 시간이 걸리고, 그동안 그 회차의 가상 경쟁자가 모두 움직인다.
 const THINK_SECONDS = Number(__ENV.THINK_SECONDS || 0)
+// 좌석 화면의 자동 갱신 간격(규칙 18, 약 3.7초). 0이면 자동 갱신 없이 쉬고 난 뒤 한 번만 받는다(2026-11-25 기준 측정과 같다).
+// 켜면 들어오자마자 받고, 쉬는 동안 이 간격마다 다시 받은 뒤, 쉬고 나서 한 번 더 받는다(누를 좌석은 그 마지막 응답으로 고른다).
+const POLL_SECONDS = Number(__ENV.POLL_SECONDS || 0)
 const WANTED_SEATS = 2
 const MAX_PRESSES = 12
 
@@ -25,6 +28,7 @@ const REQUEST_NAMES = [
   'POST /users',
   'POST /performances',
   'POST /booking/enter',
+  'GET /booking/queue',
   'GET /booking/seats',
   'POST /booking/seats/{id}/preselect',
   'POST /booking/hold',
@@ -103,9 +107,29 @@ export default function (data) {
   // 예매 오픈 시각까지 기다린다.
   sleep(Math.max(0, secondsBetween(performance.serverNow, performance.openAt)) + 0.1)
   const entered = post('/booking/enter', null, run, 'POST /booking/enter')
-  if (!check(entered, { '입장 200': (r) => r.status === 200 })) return abandon()
+  if (!check(entered, { '줄 서기 200': (r) => r.status === 200 })) return abandon()
+  // 회차 안 대기열: 대기순서가 0이 될 때까지 화면처럼 1초마다 묻는다. 그사이 매진되면 409 SOLD_OUT이다.
+  let queue = json(entered)
+  while (queue.status !== 'ENTERED') {
+    sleep(1)
+    const polled = get('/booking/queue', run, 'GET /booking/queue')
+    if (polled.status === 409 && json(polled)?.code === 'SOLD_OUT') return soldOut()
+    if (polled.status !== 200) return abandon()
+    queue = json(polled)
+  }
 
-  sleep(THINK_SECONDS)
+  if (POLL_SECONDS > 0) {
+    get('/booking/seats', run, 'GET /booking/seats')
+    let waited = 0
+    while (THINK_SECONDS - waited >= POLL_SECONDS) {
+      sleep(POLL_SECONDS)
+      waited += POLL_SECONDS
+      get('/booking/seats', run, 'GET /booking/seats')
+    }
+    sleep(THINK_SECONDS - waited)
+  } else {
+    sleep(THINK_SECONDS)
+  }
   const startedAt = Date.now()
   const statuses = json(get('/booking/seats', run, 'GET /booking/seats'))
   if (!statuses) return abandon()
@@ -178,7 +202,7 @@ export function handleSummary(data) {
 function summaryText(data) {
   const metric = (name) => data.metrics[name]
   const count = (name) => (metric(name) ? metric(name).values.count : 0)
-  const lines = [`동시 연습 ${VUS}개, ${DURATION}, 난이도 ${DIFFICULTY}, 입장 뒤 쉬는 시간 ${THINK_SECONDS}초`]
+  const lines = [`동시 연습 ${VUS}개, ${DURATION}, 난이도 ${DIFFICULTY}, 입장 뒤 쉬는 시간 ${THINK_SECONDS}초, 자동 갱신 ${POLL_SECONDS > 0 ? `${POLL_SECONDS}초` : '없음'}`]
   lines.push(`연습 결과: 성공 ${count('practice_success')}, 매진 ${count('practice_sold_out')}, 자리 없음 ${count('practice_rejected_full')}, 실패 ${count('practice_failed')}`)
   lines.push(`요청: ${count('http_reqs')}건 (${metric('http_reqs').values.rate.toFixed(1)}건/초), 실패율 ${(metric('http_req_failed').values.rate * 100).toFixed(2)}%`)
   const duration = metric('http_req_duration').values

@@ -25,6 +25,10 @@ export const MESSAGES = {
     waitingCount: (count: number) => `현재 대기인원 ${count.toLocaleString('ko-KR')}명`,
     notices: ['새로고침 하거나 재접속 하시면 대기순서가 초기화됩니다.', '순서가 되면 예매 화면으로 자동으로 이동합니다.'],
     failed: '현재 접속이 원활하지 않습니다.',
+    unstable: '현재 접속이 원활하지 않습니다. 다시 연결하는 중…',
+    pressed: (seconds: number, lineNumber: number) => `오픈 뒤 ${seconds.toFixed(2)}초에 ${lineNumber.toLocaleString('ko-KR')}번째로 눌렀어요.`,
+    rejoined: (seconds: number, lineNumber: number) => `오픈 뒤 ${seconds.toFixed(2)}초에 ${lineNumber.toLocaleString('ko-KR')}번째로 다시 줄을 섰어요.`,
+    progressLabel: '대기 진행',
   },
 
   timer: {
@@ -67,6 +71,7 @@ export const MESSAGES = {
     action: '다음 단계로 이동',
   },
   guide: {
+    queue: '예매하기를 빨리 누를수록 대기순서가 앞이에요.',
     soldOut: '좌석이 모두 잡혀도 결제하지 않고 나간 사람의 좌석이 다시 나와요. 매진은 모든 좌석이 판매됐을 때예요.',
   },
   soldOut: {

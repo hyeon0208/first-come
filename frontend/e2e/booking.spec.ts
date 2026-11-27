@@ -3,14 +3,20 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 // 닉네임 입력부터 내 예매 확인까지 한 번에 끝나고, 다시 시작하면 새 회차로 처음부터 되는지 확인한다.
 // docker compose로 띄운 실제 서버, 화면, 모의 결제 서버, MySQL을 그대로 쓴다.
 
-async function startPractice(page: Page, difficulty: string) {
+// waitsInQueue: 줄 번호가 입장 풀(1,000명) 밖이라 대기열 화면에서 기다렸다가 들어가는 난이도인가.
+async function startPractice(page: Page, difficulty: string, waitsInQueue = false) {
   await page.getByText('모래시계 밴드 겨울 단독 공연 〈첫눈〉', { exact: true }).click()
   await page.getByText(difficulty, { exact: true }).click()
   await page.getByRole('button', { name: '연습 시작' }).click()
   // 연습 시작 10초 뒤가 예매 오픈이다. 그 전에는 버튼이 남은 시간을 보여 주며 꺼져 있다.
   await expect(page.getByRole('button', { name: /예매 오픈까지 0:0\d/ })).toBeVisible()
   await page.getByRole('button', { name: '예매하기' }).click({ timeout: 20_000 })
-  await expect(seatMap(page)).toBeVisible({ timeout: 20_000 })
+  if (waitsInQueue) {
+    // 누른 시각으로 줄 번호를 받고, 대기순서가 0이 될 때까지 기다린다.
+    await expect(page.getByText(/오픈 뒤 \d+\.\d\d초에 [\d,]+번째로 눌렀어요\./)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('나의 대기순서')).toBeVisible()
+  }
+  await expect(seatMap(page)).toBeVisible({ timeout: 30_000 })
 }
 
 function seatMap(page: Page): Locator {
@@ -117,7 +123,7 @@ test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려
   await page.goto('/')
   await page.getByLabel('닉네임').fill('경쟁확인')
   await page.getByRole('button', { name: '시작하기' }).click()
-  await startPractice(page, '어려움')
+  await startPractice(page, '어려움', true)
 
   // 좌석 상태는 약 3.7초마다 다시 받으므로, 그 사이 가상 경쟁자가 가져간 좌석이 선택 가능으로 보인다. 그런 좌석을 누른다.
   // 서버가 거절하는 길은 둘이다: 이미 잡힌 좌석이라는 대화상자, 또는 모든 좌석이 팔렸다면 매진 안내.

@@ -6,6 +6,7 @@ import type {
   HoldResult,
   Performance,
   PracticeRecord,
+  QueueState,
   Quote,
   Reservation,
   SeatGrade,
@@ -39,7 +40,9 @@ export const api = {
   getCurrentPerformance: async (): Promise<Performance | null> => (await request<Performance | undefined>('/performances/current')) ?? null,
   abandonCurrentPerformance: () => request<void>('/performances/current/abandon', { method: 'POST' }),
 
-  enter: (runId: number) => request<BookingState>('/booking/enter', { method: 'POST', runId }),
+  // 예매하기: 회차 안 대기열에 선다. 줄에서 다시 부르면 맨 뒤로 간다.
+  enter: (runId: number) => request<QueueState>('/booking/enter', { method: 'POST', runId }),
+  getQueue: (runId: number) => request<QueueState>('/booking/queue', { runId }),
   getBookingState: (runId: number) => request<BookingState>('/booking/state', { runId }),
   getSeatStatuses: (runId: number) => request<SeatStatuses>('/booking/seats', { runId }),
   preselect: (runId: number, seatId: number) => request<BookingState>(`/booking/seats/${seatId}/preselect`, { method: 'POST', runId }),

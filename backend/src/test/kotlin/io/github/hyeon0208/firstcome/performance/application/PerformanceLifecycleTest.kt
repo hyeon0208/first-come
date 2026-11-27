@@ -82,7 +82,7 @@ class PerformanceLifecycleTest : BaseServiceTest() {
 
         }
 
-        given("사용자가 연습을 시작하고 예매 화면에 들어오지 않았을 때") {
+        given("사용자가 연습을 시작하고 예매하기를 누르지 않았을 때") {
             val userId = fixture.createUser()
             val performanceId = fixture.createPerformance(userId)
 
@@ -99,8 +99,8 @@ class PerformanceLifecycleTest : BaseServiceTest() {
                 testClock.advance(Duration.ofSeconds(1))
                 performanceWriteService.endIfDue(performanceId)
 
-                then("중단으로 끝낸다") {
-                    fixture.recordResults(userId) shouldBe listOf("ABANDONED")
+                then("시간 초과로 끝낸다") {
+                    fixture.recordResults(userId) shouldBe listOf("TIMEOUT")
                 }
             }
         }

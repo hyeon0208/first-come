@@ -49,6 +49,24 @@ export interface DifficultyInfo {
   arrivalSeconds: number
   // 오픈 뒤 선택 가능한 좌석이 처음 0이 되기까지의 대략적인 시간. null이면 매진되지 않는 난이도다.
   allTakenSeconds: number | null
+  // 회차 안 대기열에 모두 서면 몇 명인가. 입장 풀보다 짧으면 기다리지 않는다(queueWaits가 거짓).
+  queueLength: number
+  queueWaits: boolean
+}
+
+// 회차 안 대기열에서의 내 상태. ENTERED면 좌석 화면으로 간다.
+export interface QueueState {
+  status: 'WAITING' | 'ENTERED'
+  // 나의 대기순서
+  position: number
+  // 현재 대기인원(내 뒤 포함)
+  waitingCount: number
+  // 줄에 선 순간의 대기순서(진행 막대의 기준)
+  initialPosition: number
+  // 몇 번째로 눌렀는가
+  lineNumber: number
+  // 예매 오픈 뒤 몇 초에 눌렀는가
+  pressedSeconds: number
 }
 
 export interface Performance {

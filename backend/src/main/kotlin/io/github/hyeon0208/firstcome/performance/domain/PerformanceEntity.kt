@@ -61,6 +61,10 @@ class PerformanceEntity(
     var activeUserId: Long? = userId
         protected set
 
+    // 예매하기를 눌러 회차 안 대기열에 선 시각. 다시 누르면(새로고침) 그 시각으로 바뀌어 줄 맨 뒤로 간다.
+    var queueJoinedAt: LocalDateTime? = null
+        protected set
+
     var enteredAt: LocalDateTime? = null
         protected set
 
@@ -82,7 +86,19 @@ class PerformanceEntity(
     fun isStartedAt(now: LocalDateTime): Boolean =
         !now.isBefore(startAt)
 
-    // 예매 화면에 들어온 순간부터 좌석 선택 시간이 흐른다. 다시 들어와도 시계는 처음 그대로다.
+    // 예매하기를 누른 순간 줄에 선다. 이미 좌석 화면에 들어갔으면 줄은 건드리지 않는다.
+    fun joinQueue(now: LocalDateTime) {
+        requireRule(isOpenAt(now), PerformanceErrorCode.NOT_OPEN_YET)
+        if (enteredAt == null) {
+            queueJoinedAt = now
+        }
+    }
+
+    // 예매 오픈 뒤 몇 초에 줄을 섰는가.
+    fun queueJoinedSeconds(): Double =
+        Duration.between(openAt, checkNotNull(queueJoinedAt) { "줄에 서지 않은 회차입니다. performanceId=$id" }).toNanos() / 1e9
+
+    // 좌석 화면에 들어온 순간부터 좌석 선택 시간이 흐른다. 다시 들어와도 시계는 처음 그대로다.
     fun enter(now: LocalDateTime, seatSelectionDuration: Duration) {
         requireRule(isOpenAt(now), PerformanceErrorCode.NOT_OPEN_YET)
         if (enteredAt == null) {
@@ -94,8 +110,9 @@ class PerformanceEntity(
     fun isSeatSelectionOverAt(now: LocalDateTime): Boolean =
         seatSelectionExpiresAt?.isBefore(now) == true
 
+    // 오픈 뒤 일정 시간이 지나도록 예매하기를 누르지 않았는가. 줄에서 기다리는 시간은 세지 않는다.
     fun isEnterGraceOverAt(now: LocalDateTime, enterGrace: Duration): Boolean =
-        enteredAt == null && openAt.plus(enterGrace).isBefore(now)
+        queueJoinedAt == null && openAt.plus(enterGrace).isBefore(now)
 
     fun end(result: PerformanceResult, now: LocalDateTime) {
         check(isActive) { "진행 중인 회차만 끝낼 수 있습니다. performanceId=$id status=$status" }

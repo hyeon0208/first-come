@@ -52,15 +52,16 @@ describe('진행 중 연습 띠', () => {
 })
 
 describe('난이도 설명', () => {
-  it('가상 경쟁자 수와 좌석이 모두 잡히기까지의 시간을 한 줄로 보여 준다', () => {
-    expect(difficultyDescription({ difficulty: 'NORMAL', competitorCount: 500, arrivalSeconds: 120, allTakenSeconds: 100 })).toBe(
-      '가상 경쟁자 500명 · 약 1분 40초에 좌석이 모두 잡혀요',
+  it('줄 길이와 좌석이 모두 잡히기까지의 시간을 한 줄로 보여 준다', () => {
+    const info = { competitorCount: 700, arrivalSeconds: 155 }
+    expect(difficultyDescription({ ...info, difficulty: 'NORMAL', allTakenSeconds: 100, queueLength: 30_000, queueWaits: true })).toBe(
+      '대기 약 3만 명 · 약 1분 40초에 좌석이 모두 잡혀요',
     )
-    expect(difficultyDescription({ difficulty: 'HARD', competitorCount: 1000, arrivalSeconds: 25, allTakenSeconds: 10 })).toBe(
-      '가상 경쟁자 1,000명 · 약 10초에 좌석이 모두 잡혀요',
+    expect(difficultyDescription({ ...info, difficulty: 'HARD', allTakenSeconds: 10, queueLength: 300_000, queueWaits: true })).toBe(
+      '대기 약 30만 명 · 약 10초에 좌석이 모두 잡혀요',
     )
-    expect(difficultyDescription({ difficulty: 'EASY', competitorCount: 200, arrivalSeconds: 300, allTakenSeconds: null })).toBe(
-      '가상 경쟁자 200명 · 매진되지 않아요',
+    expect(difficultyDescription({ ...info, difficulty: 'EASY', allTakenSeconds: null, queueLength: 200, queueWaits: false })).toBe(
+      '대기 없음 · 매진되지 않아요',
     )
   })
 })

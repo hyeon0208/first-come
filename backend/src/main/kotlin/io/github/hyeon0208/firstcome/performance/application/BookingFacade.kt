@@ -8,6 +8,7 @@ import io.github.hyeon0208.firstcome.performance.application.dto.HoldResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceCheckResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.PreselectResult
+import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.SeatStatusesResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.ValidatePricesRequest
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
@@ -37,10 +38,16 @@ class BookingFacade(
         }
     }
 
-    // 예매 화면에 들어온다. 좌석 선택 시간이 이때 시작된다.
-    fun enter(userId: Long, performanceId: Long): BookingStateResponse {
+    // 예매하기를 누른다. 회차 안 대기열에 서고, 차례가 되면(줄 번호가 입장 풀 안이면 바로) 좌석 선택 시간이 시작된다.
+    fun enter(userId: Long, performanceId: Long): QueueResponse {
         requireActive(userId, performanceId)
-        return performanceSeatReadService.getBookingState(performanceWriteService.enter(performanceId))
+        return performanceWriteService.joinQueue(performanceId)
+    }
+
+    // 대기순서. 화면이 1초마다 묻는다.
+    fun getQueue(userId: Long, performanceId: Long): QueueResponse {
+        requireActive(userId, performanceId)
+        return performanceWriteService.checkQueue(performanceId)
     }
 
     fun getState(userId: Long, performanceId: Long): BookingStateResponse =

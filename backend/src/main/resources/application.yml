@@ -58,6 +58,25 @@ booking:
   # 방치된 회차를 끝내고 끝난 회차를 지우는 작업의 주기
   sweep-interval: PT5S
   sweep-enabled: true
+  # 회차 안 대기열. 줄에 서는 것은 숫자뿐인 가상 대기자다(좌석을 다투는 가상 경쟁자와 다르다. 서버 일은 늘지 않는다).
+  # 예매하기를 누른 순간 줄 번호를 받고, 줄 번호가 입장 풀(pool-size) 안이면 바로, 아니면 풀에서 사람이 빠지는 만큼 들어간다.
+  # length: 모두 서면 몇 명인가. tau: 몰리는 시간(오픈 뒤 t초까지 length × (1 − e^(−t/tau))명이 선다).
+  # drain-rate: 풀에서 빠지는 평균 속도(초당 명, 실제로는 멈췄다 한꺼번에 빠진다). 비우면 빠지지 않는다(줄이 풀보다 짧은 난이도).
+  queue:
+    pool-size: 1000
+    difficulties:
+      easy:
+        length: 200
+        tau: 100s
+        drain-rate:
+      normal:
+        length: 30000
+        tau: 30s
+        drain-rate: 100
+      hard:
+        length: 300000
+        tau: 10s
+        drain-rate: 3000
 
 # 가상 경쟁자. 예매 오픈 시각부터 arrival-window에 걸쳐 고르게 들어와, 한 명이 1~4석(평균 2.5석)을 사용자와 같은 경로로 가져간다.
 competitor:
