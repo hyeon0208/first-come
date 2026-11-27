@@ -1,0 +1,11 @@
+# 모든 조건이 공유하는 구성. 조건마다 다른 값(백엔드 대수, CPU)은 overlays/<조건>에서 덮어쓴다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: first-come
+resources:
+  - namespace.yaml
+  - mysql.yaml
+  - payment-mock.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml

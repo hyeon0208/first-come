@@ -1,0 +1,23 @@
+# 클러스터 밖에서 들어온 요청을 경로로 나눈다. k3s에 들어 있는 Traefik이 이 규칙을 읽어 처리한다.
+# /api와 /actuator는 백엔드로, 나머지는 화면으로 보낸다. 요청마다 백엔드 파드를 골라 주므로
+# k6가 연결을 재사용해도 2대에 고르게 나뉜다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: first-come
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8080 } }
+          - path: /actuator
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8080 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 80 } }

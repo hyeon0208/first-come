@@ -1,0 +1,67 @@
+# 백엔드 파드가 몇 대든 backend 이름 하나로 부른다. 준비된(readiness 통과) 파드에만 요청이 간다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  # 대수와 CPU는 조건마다 다르다. overlays/<조건>/kustomization.yaml이 덮어쓴다.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: first-come-practice-backend:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: local
+            - name: DATABASE_URL
+              value: jdbc:mysql://mysql:3306/firstcome
+            - name: DATABASE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: mysql, key: MYSQL_USER }
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: mysql, key: MYSQL_PASSWORD }
+            - name: PAYMENT_BASE_URL
+              value: http://payment-mock:8081
+            - name: BOOKING_MAX_ACTIVE_PERFORMANCES
+              value: "5"
+            - name: TZ
+              value: Asia/Seoul
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=75
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: { cpu: "2", memory: 1Gi }
+            limits: { cpu: "2", memory: 1Gi }
+          # 뜨는 동안(Flyway, JPA 준비)에는 아래 두 검사를 미룬다. 최대 5초 × 60번 = 5분.
+          startupProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 60
+          # 실패하면 Service에서 빠져 요청을 받지 않는다(파드는 그대로).
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+          # 실패가 이어지면 컨테이너를 다시 띄운다.
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 10
