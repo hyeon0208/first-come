@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PayPage } from '../../pages/PayPage'
 import { ApiError } from '../../shared/api/client'
 import { api } from '../../shared/api/endpoints'
-import type { BookingState, Quote, Reservation } from '../../shared/api/types'
+import type { BookingState, PracticeRecord, Quote, Reservation } from '../../shared/api/types'
 import { renderWithTheme } from '../../test/renderWithTheme'
 import { SessionContext } from '../session/sessionContext'
 import { BookingShell } from './BookingShell'
@@ -115,6 +115,61 @@ describe('예매 화면 틀: 끝난 회차에 다시 들어올 때', () => {
     renderAt(`/practice/${RUN_ID}/pay`)
 
     expect(await screen.findByText('세션이 만료되었습니다.')).toBeInTheDocument()
+  })
+})
+
+// 결과에 남은 누른 시각과 줄 번호를 매진 안내에 한 줄로 보인다. 줄에 선 적이 없거나 값을 못 받으면 줄 없이 뜬다.
+describe('예매 화면 틀: 매진 안내의 기록 줄', () => {
+  const record = (pressedSeconds: number | null, lineNumber: number | null): PracticeRecord => ({
+    id: 1,
+    performanceId: RUN_ID,
+    showTitle: '첫눈 공연',
+    difficulty: 'HARD',
+    result: 'SOLD_OUT',
+    elapsedSeconds: 161,
+    pressedSeconds,
+    lineNumber,
+    endedAt: '2026-11-28T14:02:00',
+  })
+
+  it('줄에 섰던 회차면 결과를 불러 누른 시각과 줄 번호를 본문 다음 줄에 보인다', async () => {
+    vi.spyOn(api, 'getBookingState').mockRejectedValue(new ApiError(409, 'SOLD_OUT', ''))
+    const getRecord = vi.spyOn(api, 'getRecord').mockResolvedValue(record(2.1, 56_825))
+    renderAt(`/practice/${RUN_ID}/pay`)
+
+    const line = await screen.findByText('누른 시각 오픈 뒤 2.10초 · 줄 번호 56,825번')
+    expect(getRecord).toHaveBeenCalledWith(RUN_ID)
+    // 본문과 다른 문단이다(줄이 바뀐다).
+    expect(line.closest('p')).not.toHaveTextContent('아쉽게도')
+    expect(screen.getByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+  })
+
+  it('줄에 선 적이 없는 회차면 기록 줄을 넣지 않는다', async () => {
+    vi.spyOn(api, 'getBookingState').mockRejectedValue(new ApiError(409, 'SOLD_OUT', ''))
+    const getRecord = vi.spyOn(api, 'getRecord').mockResolvedValue(record(null, null))
+    renderAt(`/practice/${RUN_ID}/pay`)
+
+    expect(await screen.findByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+    await waitFor(() => expect(getRecord).toHaveBeenCalled())
+    expect(screen.queryByText(/누른 시각/)).not.toBeInTheDocument()
+  })
+
+  it('결과를 받지 못해도 매진 안내는 기록 줄 없이 뜬다', async () => {
+    vi.spyOn(api, 'getBookingState').mockRejectedValue(new ApiError(409, 'SOLD_OUT', ''))
+    const getRecord = vi.spyOn(api, 'getRecord').mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', ''))
+    renderAt(`/practice/${RUN_ID}/pay`)
+
+    expect(await screen.findByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+    await waitFor(() => expect(getRecord).toHaveBeenCalled())
+    expect(screen.queryByText(/누른 시각/)).not.toBeInTheDocument()
+  })
+
+  it('예매 화면을 열 때(새로고침 포함) 줄을 다시 서지 않는다: 입장 요청을 보내지 않아 누른 시각과 줄 번호가 그대로다', async () => {
+    const enter = vi.spyOn(api, 'enter')
+    renderAt(`/practice/${RUN_ID}/pay`)
+
+    await screen.findByRole('heading', { name: '티켓 결제' })
+    expect(enter).not.toHaveBeenCalled()
   })
 })
 

@@ -41,6 +41,11 @@ class RecordEntity(
     @Column(nullable = false)
     val elapsedSeconds: Long,
 
+    // 예매하기를 누른 시각(오픈 뒤 밀리초)과 줄 번호. 다시 섰으면 마지막 값이고, 줄에 선 적이 없으면 둘 다 없다.
+    val pressedMillis: Long?,
+
+    val lineNumber: Long?,
+
     @Column(nullable = false)
     val endedAt: LocalDateTime,
 ) : BaseEntity() {

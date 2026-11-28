@@ -164,6 +164,13 @@ class BookingFlowApiTest : BaseControllerTest() {
                         jsonPath("$.length()") { value(1) }
                         jsonPath("$[0].result") { value("SUCCESS") }
                         jsonPath("$[0].showTitle") { value("모래시계 밴드 겨울 단독 공연 〈첫눈〉") }
+                        jsonPath("$[0].pressedSeconds") { isNumber() }
+                        jsonPath("$[0].lineNumber") { isNumber() }
+                    }
+                    mockMvc.get("/api/v1/records/by-performance/$performanceId") { cookie(session) }.andExpect {
+                        status { isOk() }
+                        jsonPath("$.pressedSeconds") { isNumber() }
+                        jsonPath("$.lineNumber") { isNumber() }
                     }
                     mockMvc.get("/api/v1/reservations/by-performance/$performanceId") { cookie(session) }.andExpect {
                         status { isOk() }

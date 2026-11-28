@@ -147,9 +147,8 @@ class PerformanceWriteService(
     }
 
     private fun admitIfDue(performance: PerformanceEntity, now: LocalDateTime): QueueResponse {
-        val setting = bookingProperties.queue.difficulties.getValue(performance.difficulty)
-        val curve = QueueCurve(setting.length, setting.tau.toNanos() / 1e9, setting.drainRate, bookingProperties.queue.poolSize, performance.seed)
-        val pressedSeconds = performance.queueJoinedSeconds()
+        val curve = queueCurve(performance)
+        val pressedSeconds = checkNotNull(performance.queueJoinedMillis()) { "줄에 서지 않은 회차입니다. performanceId=${performance.id}" } / 1000.0
         val nowSeconds = Duration.between(performance.openAt, now).toNanos() / 1e9
         val lineNumber = curve.lineNumber(pressedSeconds)
         val position = curve.position(lineNumber, nowSeconds)
@@ -166,6 +165,11 @@ class PerformanceWriteService(
             lineNumber = lineNumber,
             pressedSeconds = pressedSeconds,
         )
+    }
+
+    private fun queueCurve(performance: PerformanceEntity): QueueCurve {
+        val setting = bookingProperties.queue.difficulties.getValue(performance.difficulty)
+        return QueueCurve(setting.length, setting.tau.toNanos() / 1e9, setting.drainRate, bookingProperties.queue.poolSize, performance.seed)
     }
 
     // 진행 중인 회차를 중단으로 끝낸다. 진행 중인 회차가 없으면 아무 일도 하지 않는다.
@@ -254,6 +258,7 @@ class PerformanceWriteService(
             return
         }
         performance.end(result, now)
+        val pressedMillis = performance.queueJoinedMillis()
         eventPublisher.publishEvent(
             PerformanceEnded(
                 performanceId = performance.id,
@@ -262,6 +267,8 @@ class PerformanceWriteService(
                 difficulty = performance.difficulty,
                 result = result,
                 elapsedSeconds = performance.elapsedSeconds(),
+                pressedMillis = pressedMillis,
+                lineNumber = pressedMillis?.let { queueCurve(performance).lineNumber(it / 1000.0) },
                 endedAt = now,
             ),
         )

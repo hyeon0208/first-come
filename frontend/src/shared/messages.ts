@@ -1,4 +1,5 @@
 // 화면에 보이는 안내 문구. 예매 규칙 표의 "안내 문구"와 화면별 상태 표에 있는 문장만 둔다.
+import { formatLineNumber, formatPressedSeconds } from './time/format'
 
 export const MESSAGES = {
   appName: '선착순 연습장',
@@ -26,8 +27,8 @@ export const MESSAGES = {
     notices: ['새로고침 하거나 재접속 하시면 대기순서가 초기화됩니다.', '순서가 되면 예매 화면으로 자동으로 이동합니다.'],
     failed: '현재 접속이 원활하지 않습니다.',
     unstable: '현재 접속이 원활하지 않습니다. 다시 연결하는 중…',
-    pressed: (seconds: number, lineNumber: number) => `오픈 뒤 ${seconds.toFixed(2)}초에 ${lineNumber.toLocaleString('ko-KR')}번째로 눌렀어요.`,
-    rejoined: (seconds: number, lineNumber: number) => `오픈 뒤 ${seconds.toFixed(2)}초에 ${lineNumber.toLocaleString('ko-KR')}번째로 다시 줄을 섰어요.`,
+    pressed: (seconds: number, lineNumber: number) => `오픈 뒤 ${formatPressedSeconds(seconds)}에 ${formatLineNumber(lineNumber)}번째로 눌렀어요.`,
+    rejoined: (seconds: number, lineNumber: number) => `오픈 뒤 ${formatPressedSeconds(seconds)}에 ${formatLineNumber(lineNumber)}번째로 다시 줄을 섰어요.`,
     progressLabel: '대기 진행',
   },
 
@@ -77,6 +78,8 @@ export const MESSAGES = {
   soldOut: {
     title: '티켓 판매 완료',
     description: '아쉽게도 선택하신 회차에 준비된 티켓이 모두 판매 완료되었어요.',
+    // 줄에 섰던 회차에만 붙는 기록 줄
+    record: (seconds: number, lineNumber: number) => `누른 시각 오픈 뒤 ${formatPressedSeconds(seconds)} · 줄 번호 ${formatLineNumber(lineNumber)}번`,
   },
   backToSeat: {
     title: '좌석을 다시 선택하러 갈까요?',
@@ -114,6 +117,7 @@ export const MESSAGES = {
   },
   records: {
     empty: '아직 연습한 기록이 없어요.',
+    noQueueRecord: '기록 없음',
     failed: '기록을 불러오지 못했어요.',
   },
 

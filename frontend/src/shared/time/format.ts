@@ -13,6 +13,17 @@ export function formatElapsed(totalSeconds: number): string {
   return minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`
 }
 
+// 예매하기를 누른 시각(오픈 뒤 초)을 "0.42초"처럼 보여 준다. 1분을 넘어도 초로 쓴다.
+// 대기열 화면과 결과 화면(내 예매, 예매 완료, 매진 안내)이 이 함수 하나를 써야 같은 값이 같은 숫자로 보인다.
+export function formatPressedSeconds(seconds: number): string {
+  return `${seconds.toFixed(2)}초`
+}
+
+// 줄 번호를 "56,825"처럼 보여 준다.
+export function formatLineNumber(lineNumber: number): string {
+  return lineNumber.toLocaleString('ko-KR')
+}
+
 export function formatWon(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`
 }

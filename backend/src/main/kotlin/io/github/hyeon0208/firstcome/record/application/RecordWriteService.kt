@@ -25,6 +25,8 @@ class RecordWriteService(
                 difficulty = event.difficulty,
                 result = event.result,
                 elapsedSeconds = event.elapsedSeconds,
+                pressedMillis = event.pressedMillis,
+                lineNumber = event.lineNumber,
                 endedAt = event.endedAt,
             ),
         )

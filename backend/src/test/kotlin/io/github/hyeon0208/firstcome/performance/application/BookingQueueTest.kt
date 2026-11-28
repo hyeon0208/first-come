@@ -1,8 +1,10 @@
 package io.github.hyeon0208.firstcome.performance.application
 
 import io.github.hyeon0208.firstcome.performance.Difficulty
+import io.github.hyeon0208.firstcome.performance.PerformanceResult
 import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
+import io.github.hyeon0208.firstcome.record.application.RecordReadService
 import io.github.hyeon0208.firstcome.support.error.BusinessException
 import io.github.hyeon0208.firstcome.support.test.BaseServiceTest
 import io.kotest.assertions.throwables.shouldThrow
@@ -21,6 +23,9 @@ class BookingQueueTest : BaseServiceTest() {
 
     @Autowired
     private lateinit var performanceWriteService: PerformanceWriteService
+
+    @Autowired
+    private lateinit var recordReadService: RecordReadService
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -163,6 +168,150 @@ class BookingQueueTest : BaseServiceTest() {
             `when`("대기순서를 물으면") {
                 then("NOT_ENTERED로 거절된다") {
                     errorCodeOf { bookingFacade.getQueue(userId, performanceId) } shouldBe PerformanceErrorCode.NOT_ENTERED
+                }
+            }
+        }
+
+        // 결과에 남기는 누른 시각과 줄 번호(design Q9). 대기열 화면이 받은 값과 결과의 값이 같아야 한다.
+        given("어려움 난이도에서 오픈 뒤 0.4204초에 눌러 줄에서 기다리다 예매를 종료했을 때") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.HARD, Duration.ofNanos(420_400_000))
+            val joined = bookingFacade.enter(userId, performanceId)
+            performanceWriteService.abandon(userId)
+
+            `when`("결과를 보면") {
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("중단이어도 누른 시각(밀리초 아래 버림)과 줄 번호가 남고, 대기열 화면이 받은 값과 같다") {
+                    record.result shouldBe PerformanceResult.ABANDONED
+                    joined.pressedSeconds shouldBe 0.42
+                    record.pressedSeconds shouldBe joined.pressedSeconds
+                    record.lineNumber shouldBe joined.lineNumber
+                }
+            }
+
+            `when`("회차와 좌석 데이터를 지운 뒤에 결과를 보면") {
+                performanceWriteService.purge(performanceId)
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("두 값이 그대로 남아 있다") {
+                    record.pressedSeconds shouldBe joined.pressedSeconds
+                    record.lineNumber shouldBe joined.lineNumber
+                }
+            }
+        }
+
+        given("어려움 난이도에서 0.5초에 눌렀다가 1초 뒤 다시 줄을 선(새로고침) 뒤 매진으로 끝났을 때") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.HARD, Duration.ofMillis(500))
+            val first = bookingFacade.enter(userId, performanceId)
+            testClock.advance(Duration.ofSeconds(1))
+            val rejoined = bookingFacade.enter(userId, performanceId)
+            jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 1 WHERE performance_id = ?", performanceId)
+            performanceWriteService.endIfSoldOut(performanceId)
+
+            `when`("결과를 보면") {
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("매진이고, 마지막에 선 시각과 줄 번호가 남는다") {
+                    record.result shouldBe PerformanceResult.SOLD_OUT
+                    record.pressedSeconds shouldBe 1.5
+                    record.pressedSeconds shouldBe rejoined.pressedSeconds
+                    record.lineNumber shouldBe rejoined.lineNumber
+                    rejoined.lineNumber shouldBeGreaterThan first.lineNumber
+                }
+            }
+        }
+
+        given("쉬움 난이도에서 1.2초에 눌러 바로 입장한 뒤, 좌석 화면에서 새로고침해 입장 요청이 다시 왔을 때") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.EASY, Duration.ofMillis(1_200))
+            val joined = bookingFacade.enter(userId, performanceId)
+            testClock.advance(Duration.ofSeconds(3))
+            val again = bookingFacade.enter(userId, performanceId)
+
+            `when`("줄 상태를 보면") {
+                then("줄을 다시 서지 않아 누른 시각과 줄 번호가 그대로다") {
+                    again.pressedSeconds shouldBe 1.2
+                    again.pressedSeconds shouldBe joined.pressedSeconds
+                    again.lineNumber shouldBe joined.lineNumber
+                }
+            }
+
+            `when`("좌석 선택 시간 10분이 지나 시간 초과로 끝나면") {
+                testClock.advance(Duration.ofMinutes(10))
+                performanceWriteService.endIfDue(performanceId)
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("바로 입장한 회차도 처음 누른 시각과 줄 번호가 결과에 남는다") {
+                    record.result shouldBe PerformanceResult.TIMEOUT
+                    record.pressedSeconds shouldBe joined.pressedSeconds
+                    record.lineNumber shouldBe joined.lineNumber
+                }
+            }
+        }
+
+        given("쉬움 난이도에서 눌러 입장한 회차가 성공으로 끝났을 때") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.EASY, Duration.ofMillis(300))
+            val joined = bookingFacade.enter(userId, performanceId)
+            performanceWriteService.end(performanceId, PerformanceResult.SUCCESS)
+
+            `when`("결과를 보면") {
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("누른 시각과 줄 번호가 남는다") {
+                    record.pressedSeconds shouldBe 0.3
+                    record.lineNumber shouldBe joined.lineNumber
+                }
+            }
+        }
+
+        given("오픈 전에 예매를 종료한 회차는") {
+            val userId = fixture.createUser()
+            val performanceId = fixture.createPerformance(userId, difficulty = Difficulty.HARD)
+            performanceWriteService.abandon(userId)
+
+            `when`("결과를 보면") {
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("줄에 선 적이 없어 두 값이 없다(0이 아니다)") {
+                    record.pressedSeconds shouldBe null
+                    record.lineNumber shouldBe null
+                }
+            }
+        }
+
+        given("예매하기를 누르지 않아 시간 초과로 끝난 회차는") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.HARD, Duration.ofMinutes(10).plusSeconds(1))
+            performanceWriteService.endIfDue(performanceId)
+
+            `when`("결과를 보면") {
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("시간 초과이고 두 값이 없다") {
+                    record.result shouldBe PerformanceResult.TIMEOUT
+                    record.pressedSeconds shouldBe null
+                    record.lineNumber shouldBe null
+                }
+            }
+        }
+
+        given("이미 매진된 회차에서 예매하기를 눌렀을 때") {
+            val userId = fixture.createUser()
+            val performanceId = openedPerformance(userId, Difficulty.HARD, Duration.ofSeconds(5))
+            jdbcTemplate.update("UPDATE performance_seats SET status = 'RESERVED', participant_no = 1 WHERE performance_id = ?", performanceId)
+            performanceWriteService.endIfSoldOut(performanceId)
+
+            `when`("결과를 보면") {
+                val code = errorCodeOf { bookingFacade.enter(userId, performanceId) }
+                val record = recordReadService.getRecord(userId, performanceId)
+
+                then("줄에 세우지 않고 SOLD_OUT으로 거절했으므로 두 값이 없다") {
+                    code shouldBe PerformanceErrorCode.SOLD_OUT
+                    record.pressedSeconds shouldBe null
+                    record.lineNumber shouldBe null
                 }
             }
         }

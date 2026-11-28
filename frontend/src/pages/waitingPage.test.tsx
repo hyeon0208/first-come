@@ -118,6 +118,26 @@ describe('대기열 화면', () => {
     expect(getQueue).toHaveBeenCalledOnce()
   })
 
+  it('줄에서 기다리다 매진되면 매진 안내의 기록 줄이 대기 화면의 반응 시간 줄과 같은 숫자다', async () => {
+    vi.spyOn(api, 'enter').mockResolvedValue(waiting(10_080, { lineNumber: 16_963, pressedSeconds: 25.004 }))
+    vi.spyOn(api, 'getQueue').mockRejectedValue(new ApiError(409, 'SOLD_OUT', ''))
+    vi.spyOn(api, 'getRecord').mockResolvedValue({ pressedSeconds: 25.004, lineNumber: 16_963 } as Awaited<ReturnType<typeof api.getRecord>>)
+    renderWaiting()
+
+    expect(await screen.findByText('오픈 뒤 25.00초에 16,963번째로 눌렀어요.')).toBeInTheDocument()
+    expect(await screen.findByText('누른 시각 오픈 뒤 25.00초 · 줄 번호 16,963번', undefined, { timeout: 3_000 })).toBeInTheDocument()
+  })
+
+  it('이미 매진된 회차에서 눌렀으면(줄에 서지 않음) 매진 안내에 기록 줄이 없다', async () => {
+    vi.spyOn(api, 'enter').mockRejectedValue(new ApiError(409, 'SOLD_OUT', ''))
+    const getRecord = vi.spyOn(api, 'getRecord').mockResolvedValue({ pressedSeconds: null, lineNumber: null } as Awaited<ReturnType<typeof api.getRecord>>)
+    renderWaiting()
+
+    expect(await screen.findByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+    await waitFor(() => expect(getRecord).toHaveBeenCalledWith(7))
+    expect(screen.queryByText(/누른 시각/)).not.toBeInTheDocument()
+  })
+
   it('대기순서 조회가 3번 이어서 실패하면 마지막 값을 둔 채 연결 불안정을 알리고, 다시 성공하면 지운다', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     vi.spyOn(api, 'enter').mockResolvedValue(waiting(10_080))

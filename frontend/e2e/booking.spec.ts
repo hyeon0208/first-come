@@ -4,7 +4,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 // docker compose로 띄운 실제 서버, 화면, 모의 결제 서버, MySQL을 그대로 쓴다.
 
 // waitsInQueue: 줄 번호가 입장 풀(1,000명) 밖이라 대기열 화면에서 기다렸다가 들어가는 난이도인가.
-async function startPractice(page: Page, difficulty: string, waitsInQueue = false) {
+// 기다렸으면 대기열 화면의 반응 시간 줄에 보인 누른 시각과 줄 번호를 글자 그대로 돌려준다(결과 화면의 숫자와 견준다).
+async function startPractice(page: Page, difficulty: string, waitsInQueue = false): Promise<{ seconds: string; lineNumber: string } | null> {
+  let pressed: { seconds: string; lineNumber: string } | null = null
   await page.getByText('모래시계 밴드 겨울 단독 공연 〈첫눈〉', { exact: true }).click()
   await page.getByText(difficulty, { exact: true }).click()
   await page.getByRole('button', { name: '연습 시작' }).click()
@@ -13,10 +15,14 @@ async function startPractice(page: Page, difficulty: string, waitsInQueue = fals
   await page.getByRole('button', { name: '예매하기' }).click({ timeout: 20_000 })
   if (waitsInQueue) {
     // 누른 시각으로 줄 번호를 받고, 대기순서가 0이 될 때까지 기다린다.
-    await expect(page.getByText(/오픈 뒤 \d+\.\d\d초에 [\d,]+번째로 눌렀어요\./)).toBeVisible({ timeout: 10_000 })
+    const pressedLine = page.getByText(/오픈 뒤 \d+\.\d\d초에 [\d,]+번째로 눌렀어요\./)
+    await expect(pressedLine).toBeVisible({ timeout: 10_000 })
+    const [, seconds, lineNumber] = /오픈 뒤 (\d+\.\d\d)초에 ([\d,]+)번째로/.exec((await pressedLine.textContent()) ?? '') ?? []
+    pressed = { seconds, lineNumber }
     await expect(page.getByText('나의 대기순서')).toBeVisible()
   }
   await expect(seatMap(page)).toBeVisible({ timeout: 30_000 })
+  return pressed
 }
 
 function seatMap(page: Page): Locator {
@@ -93,7 +99,8 @@ test('닉네임부터 내 예매까지 한 번에 끝나고, 다시 시작하면
     await page.getByRole('radio', { name: '카드' }).check()
     await page.getByRole('button', { name: /^총 [\d,]+원 결제하기$/ }).click()
     // 모의 결제 서버가 1~3초 뒤 승인한다.
-    await expect(page.getByText('결제를 진행하고 있어요.')).toBeVisible()
+    // 같은 글이 화면 읽기용 알림 영역에도 잠깐 들어가 둘로 잡힐 수 있다. 보이는 글자(앞의 것)를 본다.
+    await expect(page.getByText('결제를 진행하고 있어요.').first()).toBeVisible()
   })
 
   await test.step('예매 완료 화면에서 걸린 시간과 예매 정보를 본다', async () => {
@@ -104,11 +111,24 @@ test('닉네임부터 내 예매까지 한 번에 끝나고, 다시 시작하면
     await expect(page.getByText('결제 완료')).toBeVisible()
   })
 
-  await test.step('내 예매에 성공 한 줄이 남는다', async () => {
+  // 쉬움은 바로 입장해 대기열 화면의 반응 시간 줄을 보지 못한다. 누른 시각과 줄 번호는 결과에 남는다.
+  let pressedSeconds = ''
+  let lineNumber = ''
+  await test.step('예매 완료에 누른 시각과 줄 번호가 보인다', async () => {
+    pressedSeconds = (await page.getByText(/^오픈 뒤 \d+\.\d\d초$/).textContent()) ?? ''
+    lineNumber = (await page.getByText(/^[\d,]+번$/).textContent()) ?? ''
+    expect(pressedSeconds).toMatch(/^오픈 뒤 \d+\.\d\d초$/)
+    expect(lineNumber).toMatch(/^[\d,]+번$/)
+  })
+
+  await test.step('내 예매에 성공 한 줄이 남고, 누른 시각과 줄 번호가 예매 완료와 같은 숫자다', async () => {
     await page.getByRole('button', { name: '예매내역 확인' }).click()
     await expect(page.getByRole('heading', { name: '내 예매' })).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: '성공' })).toHaveCount(1)
-    await expect(page.getByRole('row').filter({ hasText: '성공' })).toContainText('쉬움')
+    const row = page.getByRole('row').filter({ hasText: '성공' })
+    await expect(row).toHaveCount(1)
+    await expect(row).toContainText('쉬움')
+    await expect(row.getByText(pressedSeconds.replace('오픈 뒤 ', ''), { exact: true })).toBeVisible()
+    await expect(row.getByText(lineNumber, { exact: true })).toBeVisible()
   })
 
   await test.step('다시 시작하면 새 회차가 만들어지고 좌석 화면이 처음 상태로 열린다', async () => {
@@ -136,7 +156,12 @@ test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려
   await page.goto('/')
   await page.getByLabel('닉네임').fill('경쟁확인')
   await page.getByRole('button', { name: '시작하기' }).click()
-  await startPractice(page, '어려움', true)
+  const pressed = await startPractice(page, '어려움', true)
+  expect(pressed).not.toBeNull()
+
+  // 좌석 화면에서 브라우저를 새로고침해도 줄을 다시 서지 않는다(좌석 화면이 그대로 열리고, 아래에서 누른 시각과 줄 번호가 그대로인지 본다).
+  await page.reload()
+  await expect(seatMap(page)).toBeVisible({ timeout: 30_000 })
 
   // 좌석 상태는 약 3.7초마다 다시 받으므로, 그 사이 가상 경쟁자가 가져간 좌석이 선택 가능으로 보인다. 그런 좌석을 누른다.
   // 서버가 거절하는 길은 둘이다: 이미 잡힌 좌석이라는 대화상자, 또는 모든 좌석이 팔렸다면 매진 안내.
@@ -172,6 +197,12 @@ test('가상 경쟁자가 먼저 잡은 좌석은 서버가 거절하고, 어려
   await expect(page.getByText('티켓 판매 완료')).toBeVisible({ timeout: SOLD_OUT_TIMEOUT_MS })
   await expect(page.getByText('아쉽게도 선택하신 회차에 준비된 티켓이 모두 판매 완료되었어요.')).toBeVisible()
 
+  // 매진 안내의 기록 줄, 내 예매의 두 칸이 대기열 화면의 반응 시간 줄과 같은 숫자다.
+  await expect(page.getByText(`누른 시각 오픈 뒤 ${pressed?.seconds}초 · 줄 번호 ${pressed?.lineNumber}번`)).toBeVisible()
+
   await page.getByRole('button', { name: '결과 보기' }).click()
-  await expect(page.getByRole('row').filter({ hasText: '매진' })).toHaveCount(1)
+  const soldOutRow = page.getByRole('row').filter({ hasText: '매진' })
+  await expect(soldOutRow).toHaveCount(1)
+  await expect(soldOutRow.getByText(`${pressed?.seconds}초`, { exact: true })).toBeVisible()
+  await expect(soldOutRow.getByText(`${pressed?.lineNumber}번`, { exact: true })).toBeVisible()
 })

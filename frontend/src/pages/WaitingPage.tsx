@@ -13,6 +13,7 @@ import { api } from '../shared/api/endpoints'
 import type { QueueState } from '../shared/api/types'
 import { MESSAGES } from '../shared/messages'
 import { useAsync } from '../shared/hooks/useAsync'
+import { useSoldOutRecordLine } from '../shared/hooks/useSoldOutRecordLine'
 import { BrandLogo } from '../shared/ui/BrandLogo'
 import { LoadFailed } from '../shared/ui/LoadFailed'
 import { NoticeDialog } from '../shared/ui/NoticeDialog'
@@ -34,6 +35,7 @@ export function WaitingPage() {
   const [hasFailed, setHasFailed] = useState(false)
   const [isUnstable, setIsUnstable] = useState(false)
   const [ended, setEnded] = useState<Ended>(null)
+  const soldOutRecordLine = useSoldOutRecordLine(runId, ended === 'soldOut')
   const [attempt, setAttempt] = useState(0)
   const [isLeaving, setIsLeaving] = useState(false)
   // 이 탭에서 이 회차의 줄에 선 적이 있는가(새로고침·재접속으로 다시 선 것인가).
@@ -203,7 +205,7 @@ export function WaitingPage() {
       <NoticeDialog
         isOpen={ended === 'soldOut'}
         title={MESSAGES.soldOut.title}
-        lines={[MESSAGES.soldOut.description]}
+        lines={soldOutRecordLine ? [MESSAGES.soldOut.description, soldOutRecordLine] : [MESSAGES.soldOut.description]}
         actions={[
           { label: MESSAGES.buttons.result, variant: 'secondary', onClick: () => leaveEnded('/me') },
           { label: MESSAGES.buttons.restart, onClick: () => leaveEnded(detailPath) },

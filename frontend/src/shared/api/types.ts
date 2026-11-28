@@ -137,5 +137,8 @@ export type PracticeRecord = {
   difficulty: Difficulty
   result: PerformanceResult
   elapsedSeconds: number
+  // 예매하기를 누른 시각(오픈 뒤 초)과 줄 번호. 줄에 선 적이 없는 회차는 둘 다 null이다.
+  pressedSeconds: number | null
+  lineNumber: number | null
   endedAt: string
 }

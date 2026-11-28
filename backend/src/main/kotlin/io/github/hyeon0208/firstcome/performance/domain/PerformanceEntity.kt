@@ -94,9 +94,10 @@ class PerformanceEntity(
         }
     }
 
-    // 예매 오픈 뒤 몇 초에 줄을 섰는가.
-    fun queueJoinedSeconds(): Double =
-        Duration.between(openAt, checkNotNull(queueJoinedAt) { "줄에 서지 않은 회차입니다. performanceId=$id" }).toNanos() / 1e9
+    // 예매 오픈 뒤 몇 밀리초에 줄을 섰는가(밀리초 아래는 버린다). 줄에 선 적이 없으면 없다.
+    // 줄 번호와 화면의 누른 시각은 모두 이 값에서 나온다. 그래야 대기열 화면과 결과의 숫자가 같다.
+    fun queueJoinedMillis(): Long? =
+        queueJoinedAt?.let { Duration.between(openAt, it).toMillis() }
 
     // 좌석 화면에 들어온 순간부터 좌석 선택 시간이 흐른다. 다시 들어와도 시계는 처음 그대로다.
     fun enter(now: LocalDateTime, seatSelectionDuration: Duration) {

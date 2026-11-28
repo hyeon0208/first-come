@@ -212,6 +212,9 @@ CREATE TABLE records
     difficulty      VARCHAR(10)  NOT NULL,
     result          VARCHAR(10)  NOT NULL,
     elapsed_seconds BIGINT       NOT NULL,
+    -- 예매하기를 누른 시각(오픈 뒤 밀리초)과 줄 번호. 줄에 선 적이 없는 회차는 둘 다 NULL이다.
+    pressed_millis  BIGINT       NULL,
+    line_number     BIGINT       NULL,
     ended_at        DATETIME(6)  NOT NULL,
     created_at      DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at      DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),

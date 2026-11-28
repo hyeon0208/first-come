@@ -13,6 +13,7 @@ import { Outlet, useBlocker, useLocation, useNavigate, useParams } from 'react-r
 import { isApiError } from '../../shared/api/client'
 import { api } from '../../shared/api/endpoints'
 import type { BookingState, Seat, Show } from '../../shared/api/types'
+import { useSoldOutRecordLine } from '../../shared/hooks/useSoldOutRecordLine'
 import { MESSAGES } from '../../shared/messages'
 import { formatDateTime } from '../../shared/time/format'
 import { BrandLogo } from '../../shared/ui/BrandLogo'
@@ -56,6 +57,7 @@ export function BookingShell() {
   const [clock, setClock] = useState<BookingClock | null>(null)
   const [isPaying, setPaying] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const soldOutRecordLine = useSoldOutRecordLine(runId, notice?.kind === 'soldOut')
   const [pendingLeave, setPendingLeave] = useState<LeaveKind | null>(null)
   const [isLeaving, setIsLeaving] = useState(false)
 
@@ -415,7 +417,7 @@ export function BookingShell() {
       <NoticeDialog
         isOpen={notice?.kind === 'soldOut'}
         title={MESSAGES.soldOut.title}
-        lines={[MESSAGES.soldOut.description]}
+        lines={soldOutRecordLine ? [MESSAGES.soldOut.description, soldOutRecordLine] : [MESSAGES.soldOut.description]}
         actions={[
           { label: MESSAGES.buttons.result, variant: 'secondary', onClick: () => leaveEnded('/me') },
           { label: MESSAGES.buttons.restart, onClick: () => leaveEnded(detailPath) },

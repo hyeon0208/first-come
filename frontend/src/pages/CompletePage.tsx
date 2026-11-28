@@ -10,7 +10,7 @@ import { isApiError } from '../shared/api/client'
 import { api } from '../shared/api/endpoints'
 import { useAsync } from '../shared/hooks/useAsync'
 import { DIFFICULTY_NAMES, MESSAGES, RESULT_NAMES } from '../shared/messages'
-import { formatDateTime, formatElapsed, formatWon } from '../shared/time/format'
+import { formatDateTime, formatElapsed, formatLineNumber, formatPressedSeconds, formatWon } from '../shared/time/format'
 import { LoadFailed } from '../shared/ui/LoadFailed'
 import { ColumnSkeleton } from './BookingColumn'
 import { PageFrame } from './PageFrame'
@@ -58,6 +58,16 @@ export function CompletePage() {
                 {result.data.record.result === 'SUCCESS' ? MESSAGES.complete.paid : RESULT_NAMES[result.data.record.result]}
               </MetadataListItem>
               <MetadataListItem label="난이도">{DIFFICULTY_NAMES[result.data.record.difficulty]}</MetadataListItem>
+              {result.data.record.pressedSeconds !== null && (
+                <MetadataListItem label="누른 시각">
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{`오픈 뒤 ${formatPressedSeconds(result.data.record.pressedSeconds)}`}</span>
+                </MetadataListItem>
+              )}
+              {result.data.record.lineNumber !== null && (
+                <MetadataListItem label="줄 번호">
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{`${formatLineNumber(result.data.record.lineNumber)}번`}</span>
+                </MetadataListItem>
+              )}
               <MetadataListItem label="끝난 시각">{formatDateTime(result.data.record.endedAt)}</MetadataListItem>
             </MetadataList>
           </Card>

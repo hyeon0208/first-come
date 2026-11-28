@@ -30,7 +30,7 @@ export function NoticeDialog({
           <Heading level={2}>{title}</Heading>
           {lines.map((line) => (
             <Text key={line} as="p" color="secondary">
-              {line}
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{line}</span>
             </Text>
           ))}
         </VStack>
