@@ -9,9 +9,9 @@ import { useState } from 'react'
 import type { Seat, SeatGrade } from '../../shared/api/types'
 import { MESSAGES } from '../../shared/messages'
 import { formatWon } from '../../shared/time/format'
-import { groupByGrade, isQuantityComplete, ticketAmount } from './priceQuantity'
+import { filledQuantities, groupByGrade, isQuantityComplete, ticketAmount } from './priceQuantity'
 
-// 가격 선택: 등급별로 가격 종류("일반")의 수량을 좌석 수만큼 채운다.
+// 가격 선택: 등급별 가격 종류("일반")의 수량이 좌석 수만큼 채워져 있고, −/+로 줄였다가 다시 채울 수 있다.
 export function PricePanel({
   seats,
   onBack,
@@ -22,7 +22,7 @@ export function PricePanel({
   onSubmit: (quantities: { grade: SeatGrade; quantity: number }[]) => Promise<void>
 }) {
   const groups = groupByGrade(seats)
-  const [quantities, setQuantities] = useState<Partial<Record<SeatGrade, number>>>({})
+  const [quantities, setQuantities] = useState<Partial<Record<SeatGrade, number>>>(() => filledQuantities(groups))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isComplete = isQuantityComplete(groups, quantities)
   const total = groups.reduce((sum, group) => sum + (quantities[group.grade] ?? 0), 0)

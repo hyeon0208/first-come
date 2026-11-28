@@ -62,9 +62,22 @@ test('닉네임부터 내 예매까지 한 번에 끝나고, 다시 시작하면
     await expect(page.getByText('결제 가능 시간이 7분 남았습니다.').last()).toBeVisible()
   })
 
-  await test.step('가격 수량을 좌석 수만큼 채운다', async () => {
+  await test.step('가격 수량은 좌석 수만큼 채워져 있고, 줄이면 넘어갈 수 없다', async () => {
+    await expect(page.getByText('1/1')).toBeVisible()
+    await expect(page.getByRole('button', { name: /일반 수량 증가/ })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('button', { name: /일반 수량 감소/ }).click()
+    await expect(page.getByText('0/1')).toBeVisible()
     await expect(page.getByRole('button', { name: '예매하기', exact: true })).toHaveAttribute('aria-disabled', 'true')
     await page.getByRole('button', { name: /일반 수량 증가/ }).click()
+    await expect(page.getByText('1/1')).toBeVisible()
+    await page.getByRole('button', { name: '1매 예매하기' }).click()
+    await expect(page.getByRole('heading', { name: '예매 정보 입력' })).toBeVisible()
+  })
+
+  await test.step('예매 정보 입력에서 가격 선택으로 돌아와도 수량이 채워져 있다', async () => {
+    await page.getByRole('button', { name: '가격 선택으로 돌아가기' }).click()
+    await page.getByRole('button', { name: '이동하기' }).click()
+    await expect(page.getByRole('heading', { name: '가격 선택' })).toBeVisible()
     await expect(page.getByText('1/1')).toBeVisible()
     await page.getByRole('button', { name: '1매 예매하기' }).click()
     await expect(page.getByRole('heading', { name: '예매 정보 입력' })).toBeVisible()

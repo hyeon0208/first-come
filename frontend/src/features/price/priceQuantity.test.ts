@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Seat } from '../../shared/api/types'
-import { groupByGrade, isQuantityComplete, ticketAmount } from './priceQuantity'
+import { filledQuantities, groupByGrade, isQuantityComplete, ticketAmount } from './priceQuantity'
 
 function seat(seatId: number, grade: 'R' | 'S', price: number): Seat {
   return { seatId, floor: 1, block: 'A', rowNo: 1, seatNo: seatId, name: `1층 A구역 1열 ${seatId}번`, grade, gradeName: `${grade}석`, price }
@@ -14,6 +14,11 @@ describe('가격 단계의 수량', () => {
       ['R석', 2],
       ['S석', 1],
     ])
+  })
+
+  it('처음 수량은 등급마다 선점한 좌석 수다', () => {
+    expect(filledQuantities(groups)).toEqual({ R: 2, S: 1 })
+    expect(isQuantityComplete(groups, filledQuantities(groups))).toBe(true)
   })
 
   it('등급마다 수량이 좌석 수와 같아야 다음으로 간다', () => {
