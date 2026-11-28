@@ -21,6 +21,11 @@ const THINK_SECONDS = Number(__ENV.THINK_SECONDS || 0)
 // 좌석 화면의 자동 갱신 간격(규칙 18, 약 3.7초). 0이면 자동 갱신 없이 쉬고 난 뒤 한 번만 받는다(2026-11-25 기준 측정과 같다).
 // 켜면 들어오자마자 받고, 쉬는 동안 이 간격마다 다시 받은 뒤, 쉬고 나서 한 번 더 받는다(누를 좌석은 그 마지막 응답으로 고른다).
 const POLL_SECONDS = Number(__ENV.POLL_SECONDS || 0)
+// 1이면 연습 하나를 "재는 회차"로 쓴다. 예매하지 않고 좌석 상태만 보며 그 회차의 좌석이 모두 잡힌 시각과 매진된 시각을 잰다.
+// 동시 연습 수는 그대로다(예매하는 가상 사용자가 하나 줄어든다). 매진은 측정 시간보다 늦을 수 있어 재는 회차만 PROBE_MAX까지 더 돈다.
+const PROBE = __ENV.PROBE === '1'
+const PROBE_MAX = __ENV.PROBE_MAX || '5m'
+const PROBE_POLL_SECONDS = 0.5
 const WANTED_SEATS = 2
 const MAX_PRESSES = 12
 
@@ -39,9 +44,10 @@ const REQUEST_NAMES = [
 ]
 
 export const options = {
-  scenarios: {
-    practice: { executor: 'constant-vus', vus: VUS, duration: DURATION, gracefulStop: '40s' },
-  },
+  scenarios: Object.assign(
+    PROBE && VUS === 1 ? {} : { practice: { executor: 'constant-vus', vus: PROBE ? VUS - 1 : VUS, duration: DURATION, gracefulStop: '40s', exec: 'practice' } },
+    PROBE ? { probe: { executor: 'per-vu-iterations', vus: 1, iterations: 1, maxDuration: PROBE_MAX, exec: 'probe' } } : {},
+  ),
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
   // 요청 종류별 응답 시간을 요약에 따로 내려고 둔다(늘 통과하는 조건이다).
   thresholds: Object.fromEntries(REQUEST_NAMES.map((name) => [`http_req_duration{name:${name}}`, ['max>=0']])),
@@ -52,8 +58,13 @@ const outcomes = {
   success: new Counter('practice_success'),
   soldOut: new Counter('practice_sold_out'),
   full: new Counter('practice_rejected_full'),
+  // 들어가 보니 선택 가능한 좌석이 없었거나 누른 좌석이 모두 거절됐다(좌석이 모두 잡힘). 실패가 아니다.
+  allTaken: new Counter('practice_all_taken'),
   failed: new Counter('practice_failed'),
 }
+// 재는 회차에서 오픈 뒤 좌석이 모두 잡히기까지, 매진(모든 좌석 판매)되기까지 걸린 초
+const allTakenSeconds = new Trend('all_taken_seconds')
+const soldOutSeconds = new Trend('sold_out_seconds')
 const seatRejected = new Counter('seat_rejected')
 // 연습 한 번에서 좌석을 누르기 시작해 결제가 끝날 때까지
 const bookingDuration = new Trend('booking_duration', true)
@@ -88,24 +99,27 @@ export function setup() {
   return { gradeBySeatId: Object.fromEntries(seatMap.seats.map((seat) => [seat.seatId, seat.grade])) }
 }
 
-export default function (data) {
+// 닉네임 → 연습 시작 → 오픈까지 대기 → 줄 서기 → 입장. 입장하면 회차 헤더를, 아니면 null을 돌려준다(결과는 여기서 센다).
+function enterPractice(nickname) {
   // 가상 사용자마다, 연습마다 새 닉네임으로 시작한다(쿠키는 k6가 가상 사용자별로 들고 있다).
   http.cookieJar().clear(BASE)
-  const user = post('/users', { nickname: `부하${__VU}` }, {}, 'POST /users')
+  const user = post('/users', { nickname }, {}, 'POST /users')
   if (!check(user, { '닉네임 등록 201': (r) => r.status === 201 })) return fail()
 
   const created = post('/performances', { showId: 1, difficulty: DIFFICULTY }, {}, 'POST /performances')
   if (created.status === 503) {
     outcomes.full.add(1)
     sleep(1)
-    return
+    return null
   }
   if (!check(created, { '연습 시작 201': (r) => r.status === 201 })) return fail()
   const performance = json(created)
   const run = { 'X-Practice-Run': String(performance.id) }
 
   // 예매 오픈 시각까지 기다린다.
-  sleep(Math.max(0, secondsBetween(performance.serverNow, performance.openAt)) + 0.1)
+  const untilOpen = Math.max(0, secondsBetween(performance.serverNow, performance.openAt))
+  const openedAt = Date.now() + untilOpen * 1000
+  sleep(untilOpen + 0.1)
   const entered = post('/booking/enter', null, run, 'POST /booking/enter')
   if (!check(entered, { '줄 서기 200': (r) => r.status === 200 })) return abandon()
   // 회차 안 대기열: 대기순서가 0이 될 때까지 화면처럼 1초마다 묻는다. 그사이 매진되면 409 SOLD_OUT이다.
@@ -117,6 +131,13 @@ export default function (data) {
     if (polled.status !== 200) return abandon()
     queue = json(polled)
   }
+  return { run, openedAt }
+}
+
+export function practice(data) {
+  const entered = enterPractice(`부하${__VU}`)
+  if (!entered) return
+  const run = entered.run
 
   if (POLL_SECONDS > 0) {
     get('/booking/seats', run, 'GET /booking/seats')
@@ -153,7 +174,7 @@ export default function (data) {
       return abandon()
     }
   }
-  if (mine.length === 0) return abandon()
+  if (mine.length === 0) return allTaken()
 
   const held = post('/booking/hold', null, run, 'POST /booking/hold')
   if (!check(held, { '선택 완료 200': (r) => r.status === 200 && json(r).unselectableSeatIds.length === 0 })) return abandon()
@@ -175,6 +196,40 @@ export default function (data) {
   bookingDuration.add(Date.now() - startedAt)
   outcomes.success.add(1)
   get('/records', {}, 'GET /records')
+}
+
+// 재는 회차: 입장한 뒤 좌석 상태만 본다. 좌석이 모두 잡히기 전에는 0.5초마다, 그 뒤 매진까지는 화면처럼 3.7초마다 받는다.
+// 시각은 오픈부터 이 스크립트의 시계로 잰다(연습 시작 응답의 서버 시각과 오픈 시각의 차이로 오픈 순간을 잡는다).
+export function probe(data) {
+  const entered = enterPractice('재는회차')
+  if (!entered) return
+  const run = entered.run
+  const sinceOpen = () => (Date.now() - entered.openedAt) / 1000
+  const total = Object.keys(data.gradeBySeatId).length
+  let isAllTaken = false
+  for (;;) {
+    const response = get('/booking/seats', run, 'GET /booking/seats')
+    const statuses = json(response)
+    if (response.status === 409 && statuses?.code === 'SOLD_OUT') {
+      soldOutSeconds.add(sinceOpen())
+      return
+    }
+    if (response.status !== 200) return abandon()
+    if (statuses.soldOut) {
+      soldOutSeconds.add(sinceOpen())
+      return
+    }
+    if (!isAllTaken && statuses.unavailableSeatIds.length >= total) {
+      isAllTaken = true
+      allTakenSeconds.add(sinceOpen())
+    }
+    sleep(isAllTaken ? 3.7 : PROBE_POLL_SECONDS)
+  }
+}
+
+function allTaken() {
+  outcomes.allTaken.add(1)
+  post('/performances/current/abandon', null, {}, 'POST /performances/current/abandon')
 }
 
 function soldOut() {
@@ -203,7 +258,7 @@ function summaryText(data) {
   const metric = (name) => data.metrics[name]
   const count = (name) => (metric(name) ? metric(name).values.count : 0)
   const lines = [`동시 연습 ${VUS}개, ${DURATION}, 난이도 ${DIFFICULTY}, 입장 뒤 쉬는 시간 ${THINK_SECONDS}초, 자동 갱신 ${POLL_SECONDS > 0 ? `${POLL_SECONDS}초` : '없음'}`]
-  lines.push(`연습 결과: 성공 ${count('practice_success')}, 매진 ${count('practice_sold_out')}, 자리 없음 ${count('practice_rejected_full')}, 실패 ${count('practice_failed')}`)
+  lines.push(`연습 결과: 성공 ${count('practice_success')}, 좌석이 모두 잡힘 ${count('practice_all_taken')}, 매진 ${count('practice_sold_out')}, 자리 없음 ${count('practice_rejected_full')}, 실패 ${count('practice_failed')}`)
   lines.push(`요청: ${count('http_reqs')}건 (${metric('http_reqs').values.rate.toFixed(1)}건/초), 실패율 ${(metric('http_req_failed').values.rate * 100).toFixed(2)}%`)
   const duration = metric('http_req_duration').values
   lines.push(`응답 시간(ms): 중간 ${duration.med.toFixed(0)}, p95 ${duration['p(95)'].toFixed(0)}, p99 ${duration['p(99)'].toFixed(0)}, 최대 ${duration.max.toFixed(0)}`)
@@ -214,6 +269,10 @@ function summaryText(data) {
   }
   const booking = metric('booking_duration')?.values
   if (booking) lines.push(`좌석 누르기부터 결제까지(ms): 중간 ${booking.med.toFixed(0)}, p95 ${booking['p(95)'].toFixed(0)}`)
+  if (PROBE) {
+    const seconds = (name) => (metric(name) ? `${metric(name).values.max.toFixed(1)}초` : '못 잼')
+    lines.push(`재는 회차: 좌석이 모두 잡힘 ${seconds('all_taken_seconds')}, 매진 ${seconds('sold_out_seconds')}`)
+  }
   lines.push(`좌석 거절(가상 경쟁자가 먼저 잡음): ${count('seat_rejected')}건`)
   return lines.join('\n') + '\n'
 }

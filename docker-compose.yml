@@ -27,14 +27,14 @@ services:
       dockerfile: payment-mock/Dockerfile
     environment:
       TZ: Asia/Seoul
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
       # 거절·지연·무응답 주입(/test/faults). 평소에는 꺼 둔다. scripts/check-payment-timeout.sh가 잠깐 켠다.
       PAYMENTMOCK_FAULTINJECTION_ENABLED: ${PAYMENT_FAULT_INJECTION:-false}
     # 사용자가 직접 부를 일이 없다. 확인용으로 이 컴퓨터에만 연다.
     ports:
       - "127.0.0.1:8081:8081"
     cpus: 1.0
-    mem_limit: 512m
+    mem_limit: 1g
 
   backend:
     build:
@@ -49,7 +49,7 @@ services:
       # 동시에 진행되는 연습 수의 상한. 부하를 잴 때만 올린다(load/run-baseline.sh).
       BOOKING_MAX_ACTIVE_PERFORMANCES: ${BOOKING_MAX_ACTIVE_PERFORMANCES:-5}
       TZ: Asia/Seoul
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
     ports:
       - "8080:8080"
     depends_on:
@@ -58,7 +58,7 @@ services:
       payment-mock:
         condition: service_started
     cpus: 2.0
-    mem_limit: 1g
+    mem_limit: 2g
 
   frontend:
     build: ./frontend

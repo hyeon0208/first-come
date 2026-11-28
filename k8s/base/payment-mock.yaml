@@ -31,12 +31,12 @@ spec:
             - name: TZ
               value: Asia/Seoul
             - name: JAVA_TOOL_OPTIONS
-              value: -XX:MaxRAMPercentage=75
+              value: -XX:MaxRAMPercentage=50
           ports:
             - containerPort: 8081
           resources:
-            requests: { cpu: "1", memory: 512Mi }
-            limits: { cpu: "1", memory: 512Mi }
+            requests: { cpu: "1", memory: 1Gi }
+            limits: { cpu: "1", memory: 1Gi }
           readinessProbe:
             tcpSocket:
               port: 8081

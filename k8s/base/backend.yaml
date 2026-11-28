@@ -46,12 +46,12 @@ spec:
             - name: TZ
               value: Asia/Seoul
             - name: JAVA_TOOL_OPTIONS
-              value: -XX:MaxRAMPercentage=75
+              value: -XX:MaxRAMPercentage=50
           ports:
             - containerPort: 8080
           resources:
-            requests: { cpu: "2", memory: 1Gi }
-            limits: { cpu: "2", memory: 1Gi }
+            requests: { cpu: "2", memory: 2Gi }
+            limits: { cpu: "2", memory: 2Gi }
           # 뜨는 동안(Flyway, JPA 준비)에는 아래 두 검사를 미룬다. 최대 5초 × 60번 = 5분.
           startupProbe:
             httpGet: { path: /actuator/health, port: 8080 }
