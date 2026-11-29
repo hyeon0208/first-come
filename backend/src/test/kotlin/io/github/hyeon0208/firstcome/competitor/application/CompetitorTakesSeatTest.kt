@@ -28,6 +28,8 @@ import org.springframework.test.context.ActiveProfiles
         "competitor.press-interval-max=0ms",
         "competitor.checkout-delay-min=0ms",
         "competitor.checkout-delay-max=0ms",
+        // 이 검사는 도착을 8배 넘게 당겨(어려움 1,000명을 3초에) 돌린다. 동시 DB 작업 상한이 그 속도를 묶지 않게 푼다(상한은 CompetitorDbLimitTest가 본다).
+        "competitor.max-concurrent-db-work=100",
         "competitor.quit-delay-min=300ms",
         "competitor.quit-delay-max=800ms",
         "competitor.refresh-interval=200ms",

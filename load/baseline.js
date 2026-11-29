@@ -26,6 +26,8 @@ const POLL_SECONDS = Number(__ENV.POLL_SECONDS || 0)
 const PROBE = __ENV.PROBE === '1'
 const PROBE_MAX = __ENV.PROBE_MAX || '5m'
 const PROBE_POLL_SECONDS = 0.5
+// PROBE_MAX(초 또는 분, 예: 150s, 5m)보다 20초 일찍 그만둔다(오픈 대기 10초와 정리할 여유).
+const PROBE_GIVE_UP_SECONDS = (PROBE_MAX.endsWith('m') ? parseFloat(PROBE_MAX) * 60 : parseFloat(PROBE_MAX)) - 20
 const WANTED_SEATS = 2
 const MAX_PRESSES = 12
 
@@ -222,6 +224,11 @@ export function probe(data) {
     if (!isAllTaken && statuses.unavailableSeatIds.length >= total) {
       isAllTaken = true
       allTakenSeconds.add(sinceOpen())
+    }
+    // 재는 시간이 다 되면 회차를 중단으로 끝낸다. 그대로 두면 가상 경쟁자가 다음 측정까지 남아 부하를 더한다.
+    if (sinceOpen() > PROBE_GIVE_UP_SECONDS) {
+      post('/performances/current/abandon', null, {}, 'POST /performances/current/abandon')
+      return
     }
     sleep(isAllTaken ? 3.7 : PROBE_POLL_SECONDS)
   }

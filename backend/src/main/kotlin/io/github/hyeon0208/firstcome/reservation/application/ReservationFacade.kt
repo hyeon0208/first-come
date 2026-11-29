@@ -32,23 +32,26 @@ class ReservationFacade(
     }
 
     // 한 참가자가 선점한 좌석 전체를 결제해 예매한다. 사용자와 가상 경쟁자가 같은 경로를 쓴다.
-    fun reserve(performanceId: Long, participantNo: Int, idempotencyKey: String): ReservationResponse =
-        when (val started = reservationWriteService.startReservation(performanceId, participantNo, idempotencyKey)) {
+    // gate는 DB를 쓰는 구간만 감싼다. 결제 서버를 부르는 동안에는 지나지 않는다.
+    fun reserve(performanceId: Long, participantNo: Int, idempotencyKey: String, gate: DbWorkGate = DbWorkGate.Open): ReservationResponse =
+        when (val started = gate.pass { reservationWriteService.startReservation(performanceId, participantNo, idempotencyKey) }) {
             is ReservationStart.AlreadyDone -> started.response
-            is ReservationStart.Pending -> payAndConfirm(started.pending)
+            is ReservationStart.Pending -> payAndConfirm(started.pending, gate)
         }
 
-    private fun payAndConfirm(pending: PendingReservation): ReservationResponse {
-        val approval = pay(pending)
+    private fun payAndConfirm(pending: PendingReservation, gate: DbWorkGate): ReservationResponse {
+        val approval = pay(pending, gate)
         try {
-            reservationWriteService.confirmReservation(pending, approval)
+            gate.pass { reservationWriteService.confirmReservation(pending, approval) }
         } catch (exception: Exception) {
             val timedOut = (exception as? BusinessException)?.errorCode == ReservationErrorCode.BOOKING_TIME_EXPIRED
-            if (failIfStillPending(pending, approval.transactionId, timedOut)) cancelPayment(pending)
+            if (gate.pass { failIfStillPending(pending, approval.transactionId, timedOut) }) cancelPayment(pending, gate)
             throw exception
         }
-        endIfSoldOut(pending)
-        return reservationReadService.getReservation(pending.reservationId)
+        return gate.pass {
+            endIfSoldOut(pending)
+            reservationReadService.getReservation(pending.reservationId)
+        }
     }
 
     // 방금 확정한 좌석이 마지막 좌석이었으면 회차를 매진으로 끝낸다. 실패해도 예매는 이미 확정됐으므로 예외를 올리지 않는다
@@ -61,17 +64,17 @@ class ReservationFacade(
         }
     }
 
-    private fun pay(pending: PendingReservation): PaymentApproval =
+    private fun pay(pending: PendingReservation, gate: DbWorkGate): PaymentApproval =
         try {
             paymentClient.pay(PaymentRequest(pending.reservationId, pending.amount))
         } catch (_: PaymentDeclinedException) {
-            failIfStillPending(pending, null, timedOut = false)
+            gate.pass { failIfStillPending(pending, null, timedOut = false) }
             throw BusinessException(ReservationErrorCode.PAYMENT_DECLINED)
         } catch (exception: Exception) {
             // 응답을 받지 못했을 뿐 승인됐을 수 있다. 취소가 확인된 뒤에만 좌석을 되돌려, 같은 선점에 결제가 두 번 나가지 않게 한다.
             // 취소도 실패하면 좌석은 결제 중으로 남고, 회차가 끝날 때 정리된다.
             logger.error("결제 결과를 받지 못함 reservationId={}", pending.reservationId, exception)
-            if (cancelPayment(pending)) failIfStillPending(pending, null, timedOut = false)
+            if (cancelPayment(pending, gate)) gate.pass { failIfStillPending(pending, null, timedOut = false) }
             throw BusinessException(ReservationErrorCode.PAYMENT_UNAVAILABLE)
         }
 
@@ -92,14 +95,13 @@ class ReservationFacade(
         }
     }
 
-    private fun cancelPayment(pending: PendingReservation): Boolean =
+    private fun cancelPayment(pending: PendingReservation, gate: DbWorkGate): Boolean =
         try {
             paymentClient.cancel(pending.reservationId)
             logger.warn("예매를 확정하지 못해 결제를 취소함 reservationId={}", pending.reservationId)
-            markPaymentCancelled(pending)
             true
         } catch (exception: Exception) {
             logger.error("결제 취소 실패, 환불 필요 reservationId={}", pending.reservationId, exception)
             false
-        }
+        }.also { cancelled -> if (cancelled) gate.pass { markPaymentCancelled(pending) } }
 }

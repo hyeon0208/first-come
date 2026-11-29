@@ -15,6 +15,7 @@ data class CompetitorProperties(
     val quitDelayMin: Duration,
     val quitDelayMax: Duration,
     val refreshInterval: Duration,
+    val maxConcurrentDbWork: Int,
     val difficulties: Map<Difficulty, DifficultySetting>,
 ) {
     data class DifficultySetting(
@@ -23,6 +24,10 @@ data class CompetitorProperties(
         val quitRate: Double,
         val allTakenSeconds: Long?,
     )
+
+    init {
+        require(maxConcurrentDbWork > 0) { "competitor.max-concurrent-db-work는 1 이상이어야 한다: $maxConcurrentDbWork" }
+    }
 
     fun settingOf(difficulty: Difficulty): DifficultySetting =
         difficulties.getValue(difficulty)

@@ -40,6 +40,7 @@ class CompetitorRunner(
     private val performanceSeatWriteService: PerformanceSeatWriteService,
     private val performanceSeatReadService: PerformanceSeatReadService,
     private val reservationFacade: ReservationFacade,
+    private val dbGate: CompetitorDbGate,
     private val clock: Clock,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -98,33 +99,35 @@ class CompetitorRunner(
                 return
             }
             val random = Random(plan.pickSeed)
-            performanceSeatWriteService.join(run.performanceId, plan.participantNo)
+            db(run) { performanceSeatWriteService.join(run.performanceId, plan.participantNo) }
             val selected = findSeats(run, plan, random)
             if (selected.isEmpty() || run.isStopped) {
                 return
             }
             if (plan.quitStage == QuitStage.AFTER_PRESELECT) {
-                quit(run, random, selected) { performanceSeatWriteService.unpreselectAll(run.performanceId, plan.participantNo) }
+                quit(run, random, selected) { db(run) { performanceSeatWriteService.unpreselectAll(run.performanceId, plan.participantNo) } }
                 return
             }
-            if (!performanceSeatWriteService.hold(run.performanceId, plan.participantNo).isHeld) {
+            if (!db(run) { performanceSeatWriteService.hold(run.performanceId, plan.participantNo) }.isHeld) {
                 return
             }
             if (plan.quitStage == QuitStage.AFTER_HOLD) {
-                quit(run, random, selected) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) }
+                quit(run, random, selected) { db(run) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) } }
                 return
             }
             pause(random, competitorProperties.checkoutDelayMin, competitorProperties.checkoutDelayMax)
             if (plan.quitStage == QuitStage.BEFORE_PAYMENT) {
-                quit(run, random, selected) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) }
+                quit(run, random, selected) { db(run) { performanceSeatWriteService.releaseHold(run.performanceId, plan.participantNo) } }
                 return
             }
             if (!run.isStopped) {
-                reservationFacade.reserve(run.performanceId, plan.participantNo, "competitor-${plan.participantNo}")
+                reservationFacade.reserve(run.performanceId, plan.participantNo, "competitor-${plan.participantNo}", dbGate)
             }
         } catch (exception: BusinessException) {
             // 회차가 먼저 끝나 지워졌거나 결제가 거절된 경우다. 사용자가 받는 것과 같은 거절이다.
             logger.debug("가상 경쟁자 중단 performanceId={} participantNo={} code={}", run.performanceId, plan.participantNo, exception.errorCode.name)
+        } catch (_: RunStoppedException) {
+            // 회차가 끝났다.
         } catch (exception: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (exception: Exception) {
@@ -166,7 +169,7 @@ class CompetitorRunner(
             val seat = run.seatPicker.pick(random, run.takenSeatIds, selected)
                 ?: refreshAndPick(run, plan, random, selected)
                 ?: break
-            val result = performanceSeatWriteService.preselect(run.performanceId, plan.participantNo, seat.seatId)
+            val result = db(run) { performanceSeatWriteService.preselect(run.performanceId, plan.participantNo, seat.seatId) }
             run.takenSeatIds += seat.seatId
             when (result) {
                 PreselectResult.SELECTED -> selected += seat
@@ -180,11 +183,21 @@ class CompetitorRunner(
 
     private fun refreshAndPick(run: CompetitorRun, plan: CompetitorPlan, random: Random, selected: List<SeatResponse>): SeatResponse? {
         run.refreshTakenSeats {
-            val statuses = performanceSeatReadService.getSeatStatuses(run.performanceId, plan.participantNo)
+            val statuses = db(run) { performanceSeatReadService.getSeatStatuses(run.performanceId, plan.participantNo) }
             statuses.unavailableSeatIds + statuses.mySeatIds
         }
         return run.seatPicker.pick(random, run.takenSeatIds, selected)
     }
+
+    // 가상 경쟁자의 DB 작업 하나. 허가를 기다리는 사이 회차가 끝났으면 DB를 건드리지 않고 그만둔다
+    // (끝난 회차의 밀린 작업이 진행 중인 회차의 차례를 늦추지 않게 한다).
+    private fun <T> db(run: CompetitorRun, work: () -> T): T =
+        dbGate.pass {
+            if (run.isStopped) throw RunStoppedException()
+            work()
+        }
+
+    private class RunStoppedException : RuntimeException(null, null, false, false)
 
     private fun pause(random: Random, min: Duration, max: Duration) {
         val millis = if (max > min) random.nextLong(min.toMillis(), max.toMillis() + 1) else min.toMillis()
