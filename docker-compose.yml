@@ -21,6 +21,16 @@ services:
     cpus: 2.0
     mem_limit: 1g
 
+  # 연습 시작 줄의 Redis 구현(PRACTICE_QUEUE_STORE=redis)에서만 쓴다. 기본(mysql)에서는 떠 있어도 쓰지 않는다.
+  # 줄은 다시 띄우면 비어도 되는 값이라 디스크에 남기지 않는다.
+  redis:
+    image: redis:7.4
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    cpus: 1.0
+    mem_limit: 256m
+
   payment-mock:
     build:
       context: .
@@ -48,6 +58,9 @@ services:
       PAYMENT_BASE_URL: http://payment-mock:8081
       # 동시에 진행되는 연습 수의 상한. 부하를 잴 때만 올린다(load/run-baseline.sh).
       BOOKING_MAX_ACTIVE_PERFORMANCES: ${BOOKING_MAX_ACTIVE_PERFORMANCES:-5}
+      # 연습 시작 줄을 담는 곳: mysql(기본) 또는 redis
+      PRACTICE_QUEUE_STORE: ${PRACTICE_QUEUE_STORE:-mysql}
+      REDIS_HOST: redis
       TZ: Asia/Seoul
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
     ports:
@@ -56,6 +69,8 @@ services:
       mysql:
         condition: service_healthy
       payment-mock:
+        condition: service_started
+      redis:
         condition: service_started
     cpus: 2.0
     mem_limit: 2g

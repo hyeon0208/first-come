@@ -1,4 +1,9 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 1s
   application:
     name: first-come-practice
   profiles:
@@ -43,6 +48,10 @@ management:
     web:
       exposure:
         include: health
+  # Redis가 내려가도 서버는 살아 있는 것으로 둔다. 진행 중인 연습은 Redis와 무관하게 계속되고, 줄 서기만 503으로 거절한다(spec 6장)
+  health:
+    redis:
+      enabled: false
 
 # 예매 규칙. 값의 출처는 예매 규칙 표다.
 booking:
@@ -145,6 +154,8 @@ practice-queue:
   # 떠난 사람을 빼고 빈 자리만큼 차례를 주는 주기. 차례 알림이 닿는 데 최대 이만큼 더 걸린다
   admit-interval: 5s
   admit-enabled: true
+  # 줄을 담는 곳: mysql 또는 redis. 좌석·회차와 동시 연습 상한 판정은 어느 쪽이든 MySQL에 있다
+  store: ${PRACTICE_QUEUE_STORE:mysql}
 
 reservation:
   # 장당 예매수수료

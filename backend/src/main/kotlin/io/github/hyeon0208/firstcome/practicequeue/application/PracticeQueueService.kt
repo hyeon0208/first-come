@@ -21,21 +21,22 @@ class PracticeQueueService(
 ) : PracticeQueue {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    override fun heldTurn(userId: Long): CreatePerformanceRequest? =
+    override fun heldTurn(userId: Long): CreatePerformanceRequest? = available {
         store.find(userId)
             ?.takeIf { it.status == QueueEntryStatus.TURN && it.turnExpiresAt != null && it.turnExpiresAt > it.now }
             ?.let { CreatePerformanceRequest(showId = it.showId, difficulty = it.difficulty) }
+    }
 
-    override fun turnHolderCount(): Int = store.turnHolderCount()
+    override fun turnHolderCount(): Int = available { store.turnHolderCount() }
 
-    override fun waitingCount(): Int = store.waitingCount()
+    override fun waitingCount(): Int = available { store.waitingCount() }
 
     override fun join(userId: Long, showId: Long, difficulty: Difficulty): PracticeQueueStatus = available {
         store.join(userId, showId, difficulty)
         statusOf(userId)
     }
 
-    override fun remove(userId: Long) = store.remove(userId)
+    override fun remove(userId: Long) = available { store.remove(userId) }
 
     // 내 상태. 조회 자체가 살아 있다는 신호다(design L7).
     fun getStatus(userId: Long): PracticeQueueStatus = available {

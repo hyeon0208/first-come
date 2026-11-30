@@ -43,6 +43,11 @@ spec:
               value: http://payment-mock:8081
             - name: BOOKING_MAX_ACTIVE_PERFORMANCES
               value: "5"
+            # 연습 시작 줄을 담는 곳: mysql(기본) 또는 redis
+            - name: PRACTICE_QUEUE_STORE
+              value: mysql
+            - name: REDIS_HOST
+              value: redis
             - name: TZ
               value: Asia/Seoul
             - name: JAVA_TOOL_OPTIONS

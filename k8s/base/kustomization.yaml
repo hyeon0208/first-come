@@ -5,6 +5,7 @@ namespace: first-come
 resources:
   - namespace.yaml
   - mysql.yaml
+  - redis.yaml
   - payment-mock.yaml
   - backend.yaml
   - frontend.yaml

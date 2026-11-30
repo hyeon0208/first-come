@@ -10,9 +10,11 @@ import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
 import io.github.hyeon0208.firstcome.support.error.BusinessException
 import io.github.hyeon0208.firstcome.support.test.BaseSpringTest
 import io.github.hyeon0208.firstcome.support.test.MySqlContainerConfiguration
+import io.github.hyeon0208.firstcome.support.test.RedisContainerConfiguration
 import io.github.hyeon0208.firstcome.support.test.TestBeanConfiguration
 import io.github.hyeon0208.firstcome.support.test.runConcurrently
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.test.TestCase
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.springframework.beans.factory.annotation.Autowired
@@ -22,10 +24,26 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 
 // 연습 시작 줄(design 3장 L1~L7, spec 6장). 상한을 2로 줄여 잰다. 입장시키기는 주기 작업 대신 직접 부른다.
+// 같은 검사를 MySQL 구현(이 클래스)과 Redis 구현(RedisPracticeQueueTest)에 돌린다.
 @SpringBootTest(properties = ["booking.max-active-performances=2"])
 @ActiveProfiles("test")
-@Import(TestBeanConfiguration::class, MySqlContainerConfiguration::class)
-class PracticeQueueTest : BaseSpringTest() {
+@Import(TestBeanConfiguration::class, MySqlContainerConfiguration::class, MySqlQueueTestControl::class)
+class PracticeQueueTest : PracticeQueueSpec()
+
+@SpringBootTest(properties = ["booking.max-active-performances=2", "practice-queue.store=redis"])
+@ActiveProfiles("test")
+@Import(TestBeanConfiguration::class, MySqlContainerConfiguration::class, RedisContainerConfiguration::class, RedisQueueTestControl::class)
+class RedisPracticeQueueTest : PracticeQueueSpec()
+
+abstract class PracticeQueueSpec : BaseSpringTest() {
+    @Autowired
+    private lateinit var control: QueueTestControl
+
+    override suspend fun beforeTest(testCase: TestCase) {
+        super.beforeTest(testCase)
+        if (testCase.parent == null) control.clear()
+    }
+
     @Autowired
     private lateinit var performanceWriteService: PerformanceWriteService
 
@@ -43,9 +61,6 @@ class PracticeQueueTest : BaseSpringTest() {
 
     private fun status(userId: Long) = practiceQueueService.getStatus(userId)
 
-    private fun setQueueTime(userId: Long, column: String, secondsAgo: Int) {
-        jdbcTemplate.update("UPDATE practice_queue SET $column = NOW(6) - INTERVAL ? SECOND WHERE user_id = ?", secondsAgo, userId)
-    }
 
     init {
         given("자리 2개가 모두 찼을 때") {
@@ -151,9 +166,9 @@ class PracticeQueueTest : BaseSpringTest() {
             val silent91 = fixture.createUser().also { start(it) }
             val silent89 = fixture.createUser().also { start(it) }
             val turnExpired = fixture.createUser().also { start(it) }
-            jdbcTemplate.update("UPDATE practice_queue SET status = 'TURN', turn_expires_at = NOW(6) - INTERVAL 1 SECOND WHERE user_id = ?", turnExpired)
-            setQueueTime(silent91, "last_seen_at", 91)
-            setQueueTime(silent89, "last_seen_at", 89)
+            control.expiredTurn(turnExpired)
+            control.lastSeen(silent91, 91)
+            control.lastSeen(silent89, 89)
 
             `when`("입장시키기가 돌면") {
                 admission.admit()
@@ -201,7 +216,7 @@ class PracticeQueueTest : BaseSpringTest() {
             fixture.createPerformance(fixture.createUser())
             val expired = fixture.createUser().also { start(it) }
             fixture.createUser().also { start(it) }
-            jdbcTemplate.update("UPDATE practice_queue SET status = 'TURN', turn_expires_at = NOW(6) - INTERVAL 1 SECOND WHERE user_id = ?", expired)
+            control.expiredTurn(expired)
 
             `when`("다시 줄 서기를 누르면") {
                 val result = start(expired)
