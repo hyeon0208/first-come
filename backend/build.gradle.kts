@@ -30,6 +30,9 @@ dependencies {
     implementation("org.flywaydb:flyway-mysql")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    // 주기 작업을 서버 여러 대 중 한 대에서만 돌린다. 7.11.0은 스프링 7.0으로 빌드됐다(7.12.0부터 스프링 7.1).
+    implementation("net.javacrumbs.shedlock:shedlock-spring:7.11.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     runtimeOnly("com.mysql:mysql-connector-j")

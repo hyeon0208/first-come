@@ -20,4 +20,8 @@ class PerformanceReadService(
 
     fun findPerformance(performanceId: Long): PerformanceResponse? =
         performanceRepository.findByIdOrNull(performanceId)?.let { PerformanceResponse.of(it, LocalDateTime.now(clock)) }
+
+    // 주어진 회차 중 진행 중이 아닌 것(끝났거나 지워진 것).
+    fun findNotActiveIds(performanceIds: Collection<Long>): Set<Long> =
+        if (performanceIds.isEmpty()) emptySet() else performanceIds.toSet() - performanceRepository.findActiveIdsIn(performanceIds).toSet()
 }

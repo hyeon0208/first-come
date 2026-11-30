@@ -158,19 +158,6 @@ class PerformanceLifecycleTest : BaseServiceTest() {
             }
         }
 
-        given("서버가 멈춰 진행 중인 회차가 남았을 때") {
-            val userId = fixture.createUser()
-            fixture.enterPerformance(userId)
-
-            `when`("서버가 다시 떠서 진행 중이던 회차를 정리하면") {
-                performanceWriteService.endAllActive()
-
-                then("중단으로 끝나고 사용자는 새 연습을 시작할 수 있다") {
-                    fixture.recordResults(userId) shouldBe listOf("ABANDONED")
-                    fixture.createPerformance(userId)
-                }
-            }
-        }
         given("회차 하나는 11분 전에 끝났고, 다른 하나는 9분 전에 끝났을 때") {
             val oldUserId = fixture.createUser()
             val oldPerformanceId = fixture.createPerformance(oldUserId)

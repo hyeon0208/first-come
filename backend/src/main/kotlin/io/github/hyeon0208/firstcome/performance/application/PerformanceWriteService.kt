@@ -69,6 +69,7 @@ class PerformanceWriteService(
                 showId = request.showId,
                 difficulty = request.difficulty,
                 seed = Random.nextLong(),
+                ownerServer = bookingProperties.server.name,
                 openAt = now.plus(bookingProperties.openDelay),
                 startAt = now.toLocalDate().plusDays(bookingProperties.showStartDays).atTime(SHOW_START_TIME),
             ),
@@ -203,10 +204,11 @@ class PerformanceWriteService(
         endIfDue(performanceRepository.findByIdForUpdate(performanceId), LocalDateTime.now(clock))
     }
 
-    // 서버가 다시 뜨면 진행 중이던 회차를 모두 중단으로 끝낸다. 가상 경쟁자의 일정과 진행 중이던 결제가 메모리에 있었기 때문이다.
-    fun endAllActive(): Int {
+    // 그 서버가 맡은 진행 중 회차를 모두 중단으로 끝낸다. 가상 경쟁자의 일정이 그 서버 메모리에만 있어 다른 서버가 이어 갈 수 없다(ADR 0008).
+    // 서버가 내려갈 때와, 같은 이름으로 다시 떴을 때(앞선 자신이 남긴 회차) 부른다.
+    fun endOwnedBy(server: String): Int {
         val now = LocalDateTime.now(clock)
-        val ids = performanceRepository.findIdsByStatus(PerformanceStatus.ACTIVE)
+        val ids = performanceRepository.findActiveIdsByOwnerServer(server)
         ids.forEach { id -> performanceRepository.findByIdForUpdate(id)?.let { end(it, PerformanceResult.ABANDONED, now) } }
         return ids.size
     }

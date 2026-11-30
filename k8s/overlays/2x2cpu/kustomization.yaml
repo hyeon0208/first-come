@@ -1,0 +1,17 @@
+# 조건: 백엔드 2대, 대마다 2 CPU. 총 CPU가 1x2cpu의 두 배라 "늘린 이득"이 보인다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+replicas:
+  - name: backend
+    count: 2
+patches:
+  - target: { kind: Deployment, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "2"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "2"

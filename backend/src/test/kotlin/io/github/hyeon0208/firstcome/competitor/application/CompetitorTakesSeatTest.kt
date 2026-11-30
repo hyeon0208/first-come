@@ -55,6 +55,10 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
     private fun seatCount(performanceId: Long, status: String): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM performance_seats WHERE performance_id = ? AND status = ?", Int::class.java, performanceId, status)!!
 
+    // 사용자(1명)와 들어온 가상 경쟁자 수. 가상 경쟁자는 도착하면 참가자로 등록된다.
+    private fun participantCount(performanceId: Long): Int =
+        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM performance_participants WHERE performance_id = ?", Int::class.java, performanceId)!!
+
     private fun takenSeatCount(performanceId: Long): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM performance_seats WHERE performance_id = ? AND status <> 'AVAILABLE'", Int::class.java, performanceId)!!
 
@@ -173,6 +177,27 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
                     takenAfterStop shouldBeGreaterThan 0
                     takenSeatCount(performanceId) shouldBe takenAfterStop
                     takenAfterStop shouldBeLessThan 500
+                }
+            }
+        }
+
+        given("가상 경쟁자 300명이 6초에 걸쳐 들어오는 회차를 이 서버가 돌리는 중에") {
+            val performanceId = fixture.createPerformance(fixture.createUser(), difficulty = io.github.hyeon0208.firstcome.performance.Difficulty.NORMAL)
+            Thread.sleep(1_000)
+
+            `when`("다른 서버가 회차를 끝내 이 서버에는 종료 알림이 오지 않으면") {
+                jdbcTemplate.update(
+                    "UPDATE performances SET status = 'ENDED', result = 'SUCCESS', ended_at = NOW(6), active_user_id = NULL WHERE id = ?",
+                    performanceId,
+                )
+                // 끝난 회차 확인 간격(1초)과 여유
+                Thread.sleep(1_500)
+                val joinedAfterStop = participantCount(performanceId)
+                Thread.sleep(1_500)
+
+                then("DB에서 끝난 것을 보고 남은 가상 경쟁자가 더 들어오지 않는다") {
+                    joinedAfterStop shouldBeGreaterThan 1
+                    participantCount(performanceId) shouldBe joinedAfterStop
                 }
             }
         }

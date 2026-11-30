@@ -79,6 +79,24 @@ CREATE TABLE show_seat_prices
 
 -- 회차 만들기 잠금: 행 하나만 있다. 회차를 만들 때 이 행을 쓰기 잠금으로 잡은 뒤 진행 중 회차를 세어,
 -- 동시에 시작해도 동시 연습 상한을 넘지 않게 한다(센 뒤 넣는 사이에 다른 요청이 끼어들지 못한다).
+-- 서버마다 10초에 한 번 DB 시각을 적는다. 30초 넘게 소식이 없는 서버가 맡은 진행 중 회차는 정리 작업이 끝낸다.
+CREATE TABLE server_heartbeats
+(
+    server       VARCHAR(64) NOT NULL,
+    last_seen_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (server)
+);
+
+-- 주기 작업(회차 정리, 결제 대사)을 서버 여러 대 중 한 대에서만 돌리는 잠금(ShedLock). 모양은 ShedLock 문서 그대로다.
+CREATE TABLE shedlock
+(
+    name       VARCHAR(64)  NOT NULL,
+    lock_until TIMESTAMP(3) NOT NULL,
+    locked_at  TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    locked_by  VARCHAR(255) NOT NULL,
+    PRIMARY KEY (name)
+);
+
 CREATE TABLE performance_creation_lock
 (
     id TINYINT NOT NULL,
@@ -98,6 +116,8 @@ CREATE TABLE performances
     show_id                   BIGINT      NOT NULL,
     difficulty                VARCHAR(10) NOT NULL,
     seed                      BIGINT      NOT NULL,
+    -- 회차를 만든 서버(파드 이름). 그 서버가 이 회차의 가상 경쟁자를 메모리에서 돌린다.
+    owner_server              VARCHAR(64) NOT NULL,
     status                    VARCHAR(10) NOT NULL,
     result                    VARCHAR(10) NULL,
     active_user_id            BIGINT      NULL,

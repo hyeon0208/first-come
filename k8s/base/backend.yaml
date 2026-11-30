@@ -49,6 +49,12 @@ spec:
               value: -XX:MaxRAMPercentage=50
           ports:
             - containerPort: 8080
+          # 내려가기 전에 잠깐 기다린다. 그동안 Service와 입구가 이 파드를 목록에서 빼, 내려가는 파드로 새 요청이 가지 않게 한다.
+          # 그 뒤 스프링이 처리 중인 요청을 끝내고(최대 15초) 맡은 회차를 끝낸다. 모두 종료 유예(기본 30초) 안에 끝난다.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
           resources:
             requests: { cpu: "2", memory: 2Gi }
             limits: { cpu: "2", memory: 2Gi }

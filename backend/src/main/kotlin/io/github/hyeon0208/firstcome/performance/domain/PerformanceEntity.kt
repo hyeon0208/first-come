@@ -35,6 +35,10 @@ class PerformanceEntity(
     @Column(nullable = false)
     val seed: Long,
 
+    // 회차를 만든 서버. 그 서버가 이 회차의 가상 경쟁자를 메모리에서 돌린다(ADR 0008).
+    @Column(nullable = false, length = 64)
+    val ownerServer: String,
+
     @Column(nullable = false)
     val openAt: LocalDateTime,
 

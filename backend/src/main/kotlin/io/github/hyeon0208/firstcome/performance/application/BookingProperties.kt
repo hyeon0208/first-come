@@ -18,7 +18,15 @@ data class BookingProperties(
     val purgeDelay: Duration,
     val maxActivePerformances: Long,
     val queue: Queue,
+    val server: Server,
 ) {
+    // 이 서버가 맡은 회차를 알아보는 값. 뜻은 application.yml의 booking.server 항목에 있다.
+    data class Server(
+        val name: String,
+        val heartbeatInterval: Duration,
+        val silentAfter: Duration,
+    )
+
     // 회차 안 대기열. 뜻은 application.yml의 booking.queue 항목과 QueueCurve에 있다.
     data class Queue(
         val poolSize: Int,

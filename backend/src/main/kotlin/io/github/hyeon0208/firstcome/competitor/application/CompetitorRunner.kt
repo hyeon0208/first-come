@@ -25,6 +25,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import org.slf4j.LoggerFactory
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
@@ -83,6 +84,16 @@ class CompetitorRunner(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     fun stop(event: PerformanceEnded) {
         runs.remove(event.performanceId)?.stop()
+    }
+
+    // 회차는 어느 서버에서나 끝날 수 있다(사용자의 결제 확정은 다른 서버가 받을 수 있다). 종료 알림은 끝낸 서버에만 오므로,
+    // 이 서버가 돌리는 회차가 끝났는지 DB에서 주기적으로 확인해 멈춘다. 그사이 가상 경쟁자의 요청은 DB가 거절한다(좌석 UPDATE가 진행 중인지 본다).
+    @Scheduled(fixedDelayString = "\${competitor.ended-check-interval}")
+    fun stopEndedRuns() {
+        if (runs.isEmpty()) {
+            return
+        }
+        performanceReadService.findNotActiveIds(runs.keys.toList()).forEach { runs.remove(it)?.stop() }
     }
 
     @PreDestroy
