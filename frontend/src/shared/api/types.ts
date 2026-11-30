@@ -47,8 +47,6 @@ export interface DifficultyInfo {
   difficulty: Difficulty
   competitorCount: number
   arrivalSeconds: number
-  // 오픈 뒤 선택 가능한 좌석이 처음 0이 되기까지의 대략적인 시간. null이면 매진되지 않는 난이도다.
-  allTakenSeconds: number | null
   // 회차 안 대기열에 모두 서면 몇 명인가. 입장 풀보다 짧으면 기다리지 않는다(queueWaits가 거짓).
   queueLength: number
   queueWaits: boolean

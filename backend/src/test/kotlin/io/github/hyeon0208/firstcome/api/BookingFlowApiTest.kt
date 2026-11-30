@@ -66,12 +66,11 @@ class BookingFlowApiTest : BaseControllerTest() {
             `when`("난이도 목록을 보면") {
                 val result = mockMvc.get("/api/v1/difficulties")
 
-                then("세 난이도의 가상 경쟁자 수와 좌석이 모두 잡히기까지의 시간이 나온다(쉬움은 매진되지 않는다)") {
+                then("세 난이도의 가상 경쟁자 수와 대기열 길이가 나오고, 좌석이 모두 잡히는 시간은 나오지 않는다") {
                     result.andExpect {
                         jsonPath("$[*].difficulty") { value(org.hamcrest.Matchers.contains("EASY", "NORMAL", "HARD")) }
                         jsonPath("$[*].competitorCount") { value(org.hamcrest.Matchers.contains(200, 700, 1000)) }
-                        jsonPath("$[0].allTakenSeconds") { value(null) }
-                        jsonPath("$[2].allTakenSeconds") { value(10) }
+                        jsonPath("$[0].allTakenSeconds") { doesNotExist() }
                         jsonPath("$[*].queueLength") { value(org.hamcrest.Matchers.contains(200, 30000, 300000)) }
                         jsonPath("$[*].queueWaits") { value(org.hamcrest.Matchers.contains(false, true, true)) }
                     }

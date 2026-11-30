@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 
 // 난이도 숫자를 맞추는 측정. 설정된 인원과 간격 그대로 가상 경쟁자만 돌려 실제 시간을 잰다.
-// - 좌석이 모두 잡힘: 선택 가능한 좌석이 처음 0이 되는 시각(화면의 난이도 설명에 쓰는 숫자)
+// - 좌석이 모두 잡힘: 선택 가능한 좌석이 처음 0이 되는 시각(난이도를 맞추는 기준. 화면에는 내지 않는다)
 // - 매진: 모든 좌석이 예매 완료가 되어 서버가 회차를 끝낸 시각. 결제 전에 그만둔 경쟁자의 좌석이 다시 팔려야 하므로 더 늦다.
 // 몇 분이 걸리므로 평소에는 돌지 않는다: ./gradlew :backend:test -Pslow
 @Tags("slow")

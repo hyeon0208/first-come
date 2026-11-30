@@ -22,7 +22,6 @@ data class CompetitorProperties(
         val count: Int,
         val arrivalWindow: Duration,
         val quitRate: Double,
-        val allTakenSeconds: Long?,
     )
 
     init {
