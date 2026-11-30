@@ -2,6 +2,7 @@ package io.github.hyeon0208.firstcome.practicequeue.application
 
 import io.github.hyeon0208.firstcome.performance.Difficulty
 import io.github.hyeon0208.firstcome.performance.application.PracticeQueue
+import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
 import io.github.hyeon0208.firstcome.performance.application.dto.PracticeQueueState
 import io.github.hyeon0208.firstcome.performance.application.dto.PracticeQueueStatus
 import io.github.hyeon0208.firstcome.practicequeue.domain.PracticeQueueErrorCode
@@ -20,7 +21,10 @@ class PracticeQueueService(
 ) : PracticeQueue {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    override fun hasTurn(userId: Long): Boolean = store.hasTurn(userId)
+    override fun heldTurn(userId: Long): CreatePerformanceRequest? =
+        store.find(userId)
+            ?.takeIf { it.status == QueueEntryStatus.TURN && it.turnExpiresAt != null && it.turnExpiresAt > it.now }
+            ?.let { CreatePerformanceRequest(showId = it.showId, difficulty = it.difficulty) }
 
     override fun turnHolderCount(): Int = store.turnHolderCount()
 

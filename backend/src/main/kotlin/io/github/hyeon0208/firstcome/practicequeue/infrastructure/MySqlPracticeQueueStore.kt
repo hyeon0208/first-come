@@ -16,7 +16,11 @@ class MySqlPracticeQueueStore(
     private val jdbcTemplate: JdbcTemplate,
 ) : PracticeQueueStore {
     override fun join(userId: Long, showId: Long, difficulty: Difficulty) {
-        jdbcTemplate.update("DELETE FROM practice_queue WHERE user_id = ? AND status IN ('MISSED', 'REMOVED')", userId)
+        // 끝난 자리(놓침·빠짐, 정리 작업이 아직 놓침으로 바꾸지 않은 지난 차례)는 지우고 맨 뒤에 새로 선다.
+        jdbcTemplate.update(
+            "DELETE FROM practice_queue WHERE user_id = ? AND (status IN ('MISSED', 'REMOVED') OR (status = 'TURN' AND turn_expires_at <= NOW(6)))",
+            userId,
+        )
         jdbcTemplate.update(
             """
             INSERT INTO practice_queue (user_id, show_id, difficulty, status, initial_position, last_seen_at, updated_at)
@@ -97,13 +101,6 @@ class MySqlPracticeQueueStore(
 
     override fun waitingCount(): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM practice_queue WHERE status = 'WAITING'", Int::class.java)!!
-
-    override fun hasTurn(userId: Long): Boolean =
-        jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM practice_queue WHERE user_id = ? AND status = 'TURN' AND turn_expires_at > NOW(6)",
-            Int::class.java,
-            userId,
-        )!! > 0
 
     override fun findTurns(userIds: Collection<Long>): Map<Long, LocalDateTime> {
         if (userIds.isEmpty()) return emptyMap()

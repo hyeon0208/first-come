@@ -24,6 +24,8 @@ export function usePracticeLine(initial: PracticeQueueStatus | null) {
   const setQueue = useCallback((next: PracticeQueueStatus | null) => {
     setQueueState(next)
     setTurnEndsAt(turnEndsAtOf(next))
+    // 줄을 나가거나 새로 서면 이전 연결 실패는 잊는다.
+    if (!isInLine(next)) setFailures(0)
   }, [])
 
   const refresh = useCallback(async () => {

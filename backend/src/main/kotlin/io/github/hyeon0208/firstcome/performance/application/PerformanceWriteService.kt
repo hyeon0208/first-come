@@ -56,19 +56,24 @@ class PerformanceWriteService(
     // 연습 시작(spec 6장 "판단 순서"). 차례를 쥐었거나, 자리가 있고 줄이 비었으면 회차를 만든다. 아니면 줄에 세운다.
     // 상한과 줄은 잠금을 잡은 뒤 본다. 그래야 동시에 시작한 요청들이 함께 상한을 넘거나 줄을 앞지르지 못한다.
     fun startPractice(userId: Long, request: CreatePerformanceRequest): StartPracticeResult {
-        val seats = showReadService.getSeats(request.showId)
+        showReadService.getSeats(request.showId) // 없는 공연이면 줄에 세우기 전에 거절한다
         val now = LocalDateTime.now(clock)
         endIfDue(performanceRepository.findByActiveUserIdForUpdate(userId), now)
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
         performanceCreationLock.acquire()
-        val canCreate = practiceQueue.hasTurn(userId) ||
+        // 같은 사용자의 두 요청(두 탭, 두 번 누름)이 잠금 앞에서 기다렸다면, 앞 요청이 만든 회차를 잠금 뒤에 다시 본다.
+        requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
+        // 차례는 줄 설 때 고른 공연·난이도로만 쓴다(design L3).
+        val turn = practiceQueue.heldTurn(userId)
+        val canCreate = turn != null ||
             (
                 countActive() + practiceQueue.turnHolderCount() < bookingProperties.maxActivePerformances &&
                     practiceQueue.waitingCount() == 0
                 )
         if (!canCreate) return StartPracticeResult.Queued(practiceQueue.join(userId, request.showId, request.difficulty))
+        val chosen = turn ?: request
         practiceQueue.remove(userId)
-        return StartPracticeResult.Created(createPerformance(userId, request, seats, now))
+        return StartPracticeResult.Created(createPerformance(userId, chosen, showReadService.getSeats(chosen.showId), now))
     }
 
     // 회차 만들기 잠금을 잡고 진행 중 회차를 센다. 연습 시작 줄이 차례를 줄 때 쓴다(잠금은 트랜잭션이 끝날 때 풀린다).

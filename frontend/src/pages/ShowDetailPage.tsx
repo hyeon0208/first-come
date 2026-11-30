@@ -97,8 +97,11 @@ function ShowDetail({
   const lineHere = line.queue && line.queue.status !== 'NONE' && line.queue.showId === show.id ? line.queue : null
   const lineElsewhere = isInLine(line.queue) && line.queue?.showId !== show.id ? line.queue : null
   const isInLineHere = isInLine(lineHere)
+  // 화면이 보여 주는 상태 기준: 화면 시계로 차례가 끝나 "차례 놓침"을 보이면 확인 없이 떠난다.
+  const lineHereView = lineHere ? lineView(lineHere, line.turnEndsAt, now) : null
+  const isHoldingPlace = lineHereView?.kind === 'waiting' || lineHereView?.kind === 'next' || lineHereView?.kind === 'turn'
   // 줄에 선 채 다른 화면으로 가려 하면 확인을 받는다(design L6).
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => isInLineHere && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => isHoldingPlace && currentLocation.pathname !== nextLocation.pathname)
 
   // 이 공연에서 막 시작해 아직 입장하지 않은 회차만 카운트다운으로 이어 보여 준다. 그 밖의 진행 중 회차는 띠로 알린다.
   const mine = current && current.performance.showId === show.id && current.performance.enteredAt === null ? current : null
@@ -195,7 +198,7 @@ function ShowDetail({
             />
             {lineHere ? (
               <PracticeLineBox
-                view={lineView(lineHere, line.turnEndsAt, now)}
+                view={lineHereView}
                 isUnstable={line.isUnstable}
                 isStarting={isCreating}
                 onStart={start}

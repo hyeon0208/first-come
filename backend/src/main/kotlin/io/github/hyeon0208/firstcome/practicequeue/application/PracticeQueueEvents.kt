@@ -27,7 +27,11 @@ class PracticeQueueEvents(
         val emitter = SseEmitter(TIMEOUT.toMillis())
         val list = emitters.computeIfAbsent(userId) { CopyOnWriteArrayList() }
         list += emitter
-        val remove = Runnable { list.remove(emitter) }
+        // 빈 목록은 지워, 한 번 붙었던 사용자가 맵에 쌓이지 않게 한다.
+        val remove = Runnable {
+            list.remove(emitter)
+            emitters.computeIfPresent(userId) { _, current -> current.ifEmpty { null } }
+        }
         emitter.onCompletion(remove)
         emitter.onTimeout(remove)
         emitter.onError { remove.run() }

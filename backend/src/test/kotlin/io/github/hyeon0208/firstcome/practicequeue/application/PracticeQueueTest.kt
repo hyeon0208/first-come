@@ -175,6 +175,43 @@ class PracticeQueueTest : BaseSpringTest() {
             }
         }
 
+        given("어려움으로 줄에 서서 차례를 쥔 사용자") {
+            val holder = fixture.createUser()
+            val occupant = fixture.createUser()
+            val occupied = fixture.createPerformance(occupant)
+            fixture.createPerformance(fixture.createUser())
+            start(holder, difficulty = Difficulty.HARD)
+            performanceWriteService.end(occupied, PerformanceResult.ABANDONED)
+            admission.admit()
+
+            `when`("두 탭에서 쉬움으로 동시에 연습 시작을 누르면") {
+                val results = runConcurrently(List(2) { { start(holder, difficulty = Difficulty.EASY) } })
+
+                then("회차는 하나만, 줄 설 때 고른 어려움으로 만들어지고 다른 요청은 ALREADY_IN_PROGRESS다. 줄에도 남지 않는다") {
+                    results.count { it.getOrNull() is StartPracticeResult.Created } shouldBe 1
+                    results.mapNotNull { (it.exceptionOrNull() as? BusinessException)?.errorCode } shouldBe listOf(PerformanceErrorCode.ALREADY_IN_PROGRESS)
+                    jdbcTemplate.queryForObject("SELECT difficulty FROM performances WHERE active_user_id = ?", String::class.java, holder) shouldBe "HARD"
+                    status(holder).status shouldBe PracticeQueueState.NONE
+                }
+            }
+        }
+
+        given("차례 시간이 지났지만 정리 작업이 아직 돌지 않은 사용자") {
+            fixture.createPerformance(fixture.createUser())
+            fixture.createPerformance(fixture.createUser())
+            val expired = fixture.createUser().also { start(it) }
+            fixture.createUser().also { start(it) }
+            jdbcTemplate.update("UPDATE practice_queue SET status = 'TURN', turn_expires_at = NOW(6) - INTERVAL 1 SECOND WHERE user_id = ?", expired)
+
+            `when`("다시 줄 서기를 누르면") {
+                val result = start(expired)
+
+                then("지난 차례를 버리고 맨 뒤에 새로 선다") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                }
+            }
+        }
+
         given("줄에 4명이 서 있고 자리 2개가 비었을 때") {
             val users = List(4) { fixture.createUser() }
             fixture.createPerformance(users[0])
