@@ -1,8 +1,9 @@
 spring:
   data:
     redis:
+      # 포트는 환경 변수로 받지 않는다. 쿠버네티스가 Service 이름(redis)으로 REDIS_PORT=tcp://…를 넣어 숫자로 읽지 못한다(2026-12-01)
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      port: 6379
       timeout: 1s
   application:
     name: first-come-practice
