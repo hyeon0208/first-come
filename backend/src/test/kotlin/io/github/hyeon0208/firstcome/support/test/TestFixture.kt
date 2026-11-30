@@ -6,6 +6,7 @@ import io.github.hyeon0208.firstcome.performance.application.BookingProperties
 import io.github.hyeon0208.firstcome.performance.application.PerformanceSeatWriteService
 import io.github.hyeon0208.firstcome.performance.application.PerformanceWriteService
 import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
+import io.github.hyeon0208.firstcome.performance.application.dto.StartPracticeResult
 import io.github.hyeon0208.firstcome.performance.application.dto.HoldSeatsResponse
 import io.github.hyeon0208.firstcome.reservation.application.ReservationFacade
 import io.github.hyeon0208.firstcome.reservation.application.dto.ReservationResponse
@@ -30,7 +31,10 @@ class TestFixture(
         userWriteService.createUser(CreateUserRequest(nickname = "연습생")).user.id
 
     fun createPerformance(userId: Long, showId: Long = 1, difficulty: Difficulty = Difficulty.EASY): Long =
-        performanceWriteService.createPerformance(userId, CreatePerformanceRequest(showId = showId, difficulty = difficulty)).id
+        when (val result = performanceWriteService.startPractice(userId, CreatePerformanceRequest(showId = showId, difficulty = difficulty))) {
+            is StartPracticeResult.Created -> result.performance.id
+            is StartPracticeResult.Queued -> error("연습 자리가 없어 줄에 섰습니다. userId=$userId")
+        }
 
     // 연습을 시작하고, 예매 오픈 시각까지 시계를 옮긴 뒤 예매 화면에 들어온다.
     fun enterPerformance(userId: Long, showId: Long = 1): Long {

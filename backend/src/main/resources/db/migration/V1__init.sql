@@ -106,6 +106,30 @@ CREATE TABLE performance_creation_lock
 INSERT INTO performance_creation_lock (id)
 VALUES (1);
 
+-- 연습 시작 줄: 동시 연습 상한이 차서 회차를 바로 만들지 못한 사용자가 서는 줄. 사용자마다 한 행이다.
+-- 순서는 id(자동 증가) 순이다. 다시 서면 행을 지우고 새로 넣어 맨 뒤로 간다.
+-- status: WAITING(대기), TURN(차례, turn_expires_at까지), MISSED(차례 놓침), REMOVED(오래 소식이 없어 빠짐).
+-- 앞의 둘만 줄에 있는 것으로 센다. 뒤의 둘은 화면에 결과를 보여 주려고 남겨 두고, 다시 서거나 나가면 지운다.
+-- 시각은 모두 DB 시각(NOW(6))이라 서버가 여러 대여도 판정이 같다.
+CREATE TABLE practice_queue
+(
+    id               BIGINT      NOT NULL AUTO_INCREMENT,
+    user_id          BIGINT      NOT NULL,
+    show_id          BIGINT      NOT NULL,
+    difficulty       VARCHAR(10) NOT NULL,
+    status           VARCHAR(10) NOT NULL,
+    -- 줄 섰을 때의 순서. 화면의 진행 막대가 쓴다.
+    initial_position INT         NOT NULL,
+    last_seen_at     DATETIME(6) NOT NULL,
+    turn_expires_at  DATETIME(6) NULL,
+    updated_at       DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_practice_queue_user UNIQUE (user_id),
+    CONSTRAINT ck_practice_queue_difficulty CHECK (difficulty IN ('EASY', 'NORMAL', 'HARD')),
+    CONSTRAINT ck_practice_queue_status CHECK (status IN ('WAITING', 'TURN', 'MISSED', 'REMOVED')),
+    KEY idx_practice_queue_status (status, id)
+);
+
 -- 회차: 사용자가 연습을 시작할 때 그 사용자만을 위해 만들어지는 한 번의 판매.
 -- active_user_id는 진행 중일 때만 사용자 id이고 끝나면 NULL이다. UNIQUE는 NULL끼리 겹쳐도 막지 않으므로
 -- 한 사용자의 진행 중 회차만 하나로 막는다.

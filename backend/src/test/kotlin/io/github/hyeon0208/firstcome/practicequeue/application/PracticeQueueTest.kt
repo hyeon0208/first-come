@@ -1,0 +1,194 @@
+package io.github.hyeon0208.firstcome.practicequeue.application
+
+import io.github.hyeon0208.firstcome.performance.Difficulty
+import io.github.hyeon0208.firstcome.performance.PerformanceResult
+import io.github.hyeon0208.firstcome.performance.application.PerformanceWriteService
+import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
+import io.github.hyeon0208.firstcome.performance.application.dto.PracticeQueueState
+import io.github.hyeon0208.firstcome.performance.application.dto.StartPracticeResult
+import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
+import io.github.hyeon0208.firstcome.support.error.BusinessException
+import io.github.hyeon0208.firstcome.support.test.BaseSpringTest
+import io.github.hyeon0208.firstcome.support.test.MySqlContainerConfiguration
+import io.github.hyeon0208.firstcome.support.test.TestBeanConfiguration
+import io.github.hyeon0208.firstcome.support.test.runConcurrently
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
+
+// 연습 시작 줄(design 3장 L1~L7, spec 6장). 상한을 2로 줄여 잰다. 입장시키기는 주기 작업 대신 직접 부른다.
+@SpringBootTest(properties = ["booking.max-active-performances=2"])
+@ActiveProfiles("test")
+@Import(TestBeanConfiguration::class, MySqlContainerConfiguration::class)
+class PracticeQueueTest : BaseSpringTest() {
+    @Autowired
+    private lateinit var performanceWriteService: PerformanceWriteService
+
+    @Autowired
+    private lateinit var practiceQueueService: PracticeQueueService
+
+    @Autowired
+    private lateinit var admission: PracticeQueueAdmission
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    private fun start(userId: Long, showId: Long = 1, difficulty: Difficulty = Difficulty.EASY): StartPracticeResult =
+        performanceWriteService.startPractice(userId, CreatePerformanceRequest(showId = showId, difficulty = difficulty))
+
+    private fun status(userId: Long) = practiceQueueService.getStatus(userId)
+
+    private fun setQueueTime(userId: Long, column: String, secondsAgo: Int) {
+        jdbcTemplate.update("UPDATE practice_queue SET $column = NOW(6) - INTERVAL ? SECOND WHERE user_id = ?", secondsAgo, userId)
+    }
+
+    init {
+        given("자리 2개가 모두 찼을 때") {
+            val first = fixture.createUser()
+            val second = fixture.createUser()
+            val performanceId = fixture.createPerformance(first)
+            fixture.createPerformance(second)
+            val third = fixture.createUser()
+            val fourth = fixture.createUser()
+
+            `when`("두 사람이 차례로 연습을 시작하면") {
+                val thirdResult = start(third, showId = 1, difficulty = Difficulty.HARD)
+                val fourthResult = start(fourth)
+
+                then("줄 선 순서대로 1번, 2번이 되고 고른 공연·난이도가 남는다") {
+                    thirdResult.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 1
+                    fourthResult.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                    status(third).difficulty shouldBe Difficulty.HARD
+                    status(fourth).aheadCount shouldBe 1
+                    status(fourth).initialPosition shouldBe 2
+                }
+            }
+
+            `when`("줄에 선 사람이 다시 연습 시작을 누르면") {
+                val again = start(third, difficulty = Difficulty.EASY)
+
+                then("같은 자리 그대로이고 공연·난이도도 바뀌지 않는다") {
+                    again.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 1
+                    status(third).difficulty shouldBe Difficulty.HARD
+                }
+            }
+
+            `when`("회차 하나가 끝나고 입장시키기가 돌면") {
+                performanceWriteService.end(performanceId, PerformanceResult.ABANDONED)
+                val admitted = admission.admit()
+
+                then("맨 앞 한 사람만 차례가 되고, 뒤 사람은 다음 차례가 된다") {
+                    admitted shouldBe listOf(third)
+                    status(third).status shouldBe PracticeQueueState.TURN
+                    status(fourth).position shouldBe 1
+                }
+            }
+
+            `when`("자리가 비지 않았는데 입장시키기가 한 번 더 돌면") {
+                val admitted = admission.admit()
+
+                then("차례를 쥔 사람의 자리를 세어 아무도 차례가 되지 않는다") {
+                    admitted shouldBe emptyList()
+                }
+            }
+
+            `when`("새로 온 사람이 연습 시작을 누르면") {
+                val newcomer = fixture.createUser()
+                val result = start(newcomer)
+
+                then("차례를 쥔 자리를 빼앗지 못하고 줄 맨 뒤에 선다") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                }
+            }
+
+            `when`("차례를 쥔 사람이 연습 시작을 누르면") {
+                val result = start(third)
+
+                then("회차가 만들어지고 줄에서 빠진다") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Created>()
+                    status(third).status shouldBe PracticeQueueState.NONE
+                }
+            }
+        }
+
+        given("자리가 하나 남았지만 줄에 누가 서 있을 때") {
+            val users = List(3) { fixture.createUser() }
+            fixture.createPerformance(users[0])
+            fixture.createPerformance(users[1])
+            start(users[2])
+            jdbcTemplate.update("UPDATE performances SET status = 'ENDED', result = 'ABANDONED', ended_at = NOW(6), active_user_id = NULL WHERE user_id = ?", users[0])
+            val newcomer = fixture.createUser()
+
+            `when`("새로 온 사람이 연습 시작을 누르면") {
+                val result = start(newcomer)
+
+                then("빈 자리를 바로 쓰지 않고 줄 뒤에 선다(L1)") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                }
+            }
+        }
+
+        given("진행 중인 회차가 있는 사용자") {
+            val userId = fixture.createUser()
+            fixture.createPerformance(userId)
+
+            `when`("다시 연습 시작을 누르면") {
+                then("줄에 서지 않고 ALREADY_IN_PROGRESS로 거절된다") {
+                    shouldThrow<BusinessException> { start(userId) }.errorCode shouldBe PerformanceErrorCode.ALREADY_IN_PROGRESS
+                    status(userId).status shouldBe PracticeQueueState.NONE
+                }
+            }
+        }
+
+        given("줄에 선 사람들의 소식과 차례 시간이 제각각일 때") {
+            fixture.createPerformance(fixture.createUser())
+            fixture.createPerformance(fixture.createUser())
+            val silent91 = fixture.createUser().also { start(it) }
+            val silent89 = fixture.createUser().also { start(it) }
+            val turnExpired = fixture.createUser().also { start(it) }
+            jdbcTemplate.update("UPDATE practice_queue SET status = 'TURN', turn_expires_at = NOW(6) - INTERVAL 1 SECOND WHERE user_id = ?", turnExpired)
+            setQueueTime(silent91, "last_seen_at", 91)
+            setQueueTime(silent89, "last_seen_at", 89)
+
+            `when`("입장시키기가 돌면") {
+                admission.admit()
+
+                then("90초 넘게 소식이 없으면 빠짐, 차례 시간이 지나면 차례 놓침, 89초는 그대로다") {
+                    status(silent91).status shouldBe PracticeQueueState.REMOVED
+                    status(turnExpired).status shouldBe PracticeQueueState.MISSED
+                    status(silent89).status shouldBe PracticeQueueState.WAITING
+                    status(silent89).position shouldBe 1
+                }
+            }
+
+            `when`("빠진 사람이 다시 연습 시작을 누르면") {
+                val result = start(silent91)
+
+                then("맨 뒤에 새로 선다(L5)") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                }
+            }
+        }
+
+        given("줄에 4명이 서 있고 자리 2개가 비었을 때") {
+            val users = List(4) { fixture.createUser() }
+            fixture.createPerformance(users[0])
+            fixture.createPerformance(users[1])
+            val waiting = List(4) { fixture.createUser().also { start(it) } }
+            users.take(2).forEach { jdbcTemplate.update("UPDATE performances SET status = 'ENDED', result = 'ABANDONED', ended_at = NOW(6), active_user_id = NULL WHERE user_id = ?", it) }
+
+            `when`("두 서버가 동시에 입장시키기를 돌리면") {
+                val results = runConcurrently(List(2) { { admission.admit() } })
+
+                then("빈 자리 수만큼만, 맨 앞 두 사람에게 차례가 간다") {
+                    results.flatMap { it.getOrThrow() }.sorted() shouldBe waiting.take(2).sorted()
+                }
+            }
+        }
+    }
+}

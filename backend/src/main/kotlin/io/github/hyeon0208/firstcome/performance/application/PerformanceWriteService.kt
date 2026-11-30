@@ -9,6 +9,7 @@ import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerforman
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceCheckResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceResponse
 import io.github.hyeon0208.firstcome.performance.application.dto.QueueResponse
+import io.github.hyeon0208.firstcome.performance.application.dto.StartPracticeResult
 import io.github.hyeon0208.firstcome.performance.domain.ParticipantEntity
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceEntity
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
@@ -21,6 +22,7 @@ import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceSe
 import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceCreationLock
 import io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceSeatJdbcRepository
 import io.github.hyeon0208.firstcome.show.application.ShowReadService
+import io.github.hyeon0208.firstcome.show.application.dto.SeatResponse
 import io.github.hyeon0208.firstcome.support.error.BusinessException
 import io.github.hyeon0208.firstcome.support.error.requireRule
 import java.time.Clock
@@ -31,6 +33,7 @@ import kotlin.random.Random
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
 // 회차의 생애: 만들기 → 입장 → 끝(성공, 매진, 시간 초과, 중단) → 지우기.
@@ -42,6 +45,7 @@ class PerformanceWriteService(
     private val performanceSeatRepository: JpaPerformanceSeatRepository,
     private val performanceSeatJdbcRepository: PerformanceSeatJdbcRepository,
     private val performanceCreationLock: PerformanceCreationLock,
+    private val practiceQueue: PracticeQueue,
     private val showReadService: ShowReadService,
     private val eventPublisher: ApplicationEventPublisher,
     private val bookingProperties: BookingProperties,
@@ -49,18 +53,35 @@ class PerformanceWriteService(
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    // 그 사용자만의 회차를 만든다. 좌석 한 벌을 새로 만들고, 이전에 끝난 회차의 데이터는 지운다.
-    fun createPerformance(userId: Long, request: CreatePerformanceRequest): PerformanceResponse {
+    // 연습 시작(spec 6장 "판단 순서"). 차례를 쥐었거나, 자리가 있고 줄이 비었으면 회차를 만든다. 아니면 줄에 세운다.
+    // 상한과 줄은 잠금을 잡은 뒤 본다. 그래야 동시에 시작한 요청들이 함께 상한을 넘거나 줄을 앞지르지 못한다.
+    fun startPractice(userId: Long, request: CreatePerformanceRequest): StartPracticeResult {
         val seats = showReadService.getSeats(request.showId)
         val now = LocalDateTime.now(clock)
         endIfDue(performanceRepository.findByActiveUserIdForUpdate(userId), now)
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
-        // 상한은 잠금을 잡은 뒤 센다. 그래야 동시에 시작한 요청들이 같은 수를 보고 함께 넘어가지 않는다.
         performanceCreationLock.acquire()
-        requireRule(
-            performanceRepository.countByStatus(PerformanceStatus.ACTIVE) < bookingProperties.maxActivePerformances,
-            PerformanceErrorCode.PRACTICE_FULL,
-        )
+        val canCreate = practiceQueue.hasTurn(userId) ||
+            (
+                countActive() + practiceQueue.turnHolderCount() < bookingProperties.maxActivePerformances &&
+                    practiceQueue.waitingCount() == 0
+                )
+        if (!canCreate) return StartPracticeResult.Queued(practiceQueue.join(userId, request.showId, request.difficulty))
+        practiceQueue.remove(userId)
+        return StartPracticeResult.Created(createPerformance(userId, request, seats, now))
+    }
+
+    // 회차 만들기 잠금을 잡고 진행 중 회차를 센다. 연습 시작 줄이 차례를 줄 때 쓴다(잠금은 트랜잭션이 끝날 때 풀린다).
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun lockCreationAndCountActive(): Long {
+        performanceCreationLock.acquire()
+        return countActive()
+    }
+
+    private fun countActive(): Long = performanceRepository.countByStatus(PerformanceStatus.ACTIVE)
+
+    // 그 사용자만의 회차를 만든다. 좌석 한 벌을 새로 만들고, 이전에 끝난 회차의 데이터는 지운다.
+    private fun createPerformance(userId: Long, request: CreatePerformanceRequest, seats: List<SeatResponse>, now: LocalDateTime): PerformanceResponse {
         performanceRepository.findEndedIdsByUserId(userId).forEach(::purge)
 
         val performance = performanceRepository.save(

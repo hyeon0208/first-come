@@ -61,12 +61,13 @@ class ServerOwnershipTest : BaseServiceTest() {
         given("살아 있다는 표시가 29초 전인 서버, 31초 전인 서버, 표시가 아예 없는 서버가 회차를 하나씩 맡고 있을 때") {
             val recent = fixture.createPerformance(fixture.createUser())
             handOver(recent, "server-29s")
-            lastSeen("server-29s", 29)
             val silent = fixture.createPerformance(fixture.createUser())
             handOver(silent, "server-31s")
-            lastSeen("server-31s", 31)
             val unknown = fixture.createPerformance(fixture.createUser())
             handOver(unknown, "server-unknown")
+            // 표시는 회차를 다 만든 뒤 적는다. 회차 만들기(좌석 1,008석)가 1초 넘게 걸리면 29초가 30초를 넘기 때문이다.
+            lastSeen("server-29s", 29)
+            lastSeen("server-31s", 31)
 
             `when`("정리 작업이 돌면") {
                 PerformanceSweeper(performanceRepository, performanceWriteService, bookingProperties, testClock).sweep()

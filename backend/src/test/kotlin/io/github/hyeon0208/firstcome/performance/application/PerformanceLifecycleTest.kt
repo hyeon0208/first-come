@@ -1,5 +1,8 @@
 package io.github.hyeon0208.firstcome.performance.application
 
+import io.github.hyeon0208.firstcome.performance.Difficulty
+import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
+import io.github.hyeon0208.firstcome.performance.application.dto.StartPracticeResult
 import io.github.hyeon0208.firstcome.performance.domain.PerformanceErrorCode
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceRepository
 import io.github.hyeon0208.firstcome.support.error.BusinessException
@@ -7,6 +10,7 @@ import io.github.hyeon0208.firstcome.support.test.BaseServiceTest
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Duration
 import java.time.LocalDateTime
 import org.springframework.beans.factory.annotation.Autowired
@@ -150,10 +154,10 @@ class PerformanceLifecycleTest : BaseServiceTest() {
             repeat(bookingProperties.maxActivePerformances.toInt()) { fixture.createPerformance(fixture.createUser()) }
 
             `when`("한 사용자가 더 연습을 시작하려 하면") {
-                val exception = shouldThrow<BusinessException> { fixture.createPerformance(fixture.createUser()) }
+                val result = performanceWriteService.startPractice(fixture.createUser(), CreatePerformanceRequest(showId = 1, difficulty = Difficulty.EASY))
 
-                then("PRACTICE_FULL로 거절된다") {
-                    exception.errorCode shouldBe PerformanceErrorCode.PRACTICE_FULL
+                then("회차를 만들지 않고 연습 시작 줄에 세운다") {
+                    result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 1
                 }
             }
         }

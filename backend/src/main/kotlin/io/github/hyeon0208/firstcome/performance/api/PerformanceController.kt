@@ -3,6 +3,7 @@ package io.github.hyeon0208.firstcome.performance.api
 import io.github.hyeon0208.firstcome.performance.application.PerformanceWriteService
 import io.github.hyeon0208.firstcome.performance.application.dto.CreatePerformanceRequest
 import io.github.hyeon0208.firstcome.performance.application.dto.PerformanceResponse
+import io.github.hyeon0208.firstcome.performance.application.dto.StartPracticeResult
 import io.github.hyeon0208.firstcome.support.web.CurrentUserId
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -19,9 +20,11 @@ class PerformanceController(
     private val performanceWriteService: PerformanceWriteService,
 ) : PerformanceApi {
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    override fun createPerformance(@CurrentUserId userId: Long, @RequestBody request: CreatePerformanceRequest): PerformanceResponse =
-        performanceWriteService.createPerformance(userId, request)
+    override fun startPractice(@CurrentUserId userId: Long, @RequestBody request: CreatePerformanceRequest): ResponseEntity<Any> =
+        when (val result = performanceWriteService.startPractice(userId, request)) {
+            is StartPracticeResult.Created -> ResponseEntity.status(HttpStatus.CREATED).body(result.performance)
+            is StartPracticeResult.Queued -> ResponseEntity.status(HttpStatus.ACCEPTED).body(result.queue)
+        }
 
     @GetMapping("/current")
     override fun getCurrentPerformance(@CurrentUserId userId: Long): ResponseEntity<PerformanceResponse> =

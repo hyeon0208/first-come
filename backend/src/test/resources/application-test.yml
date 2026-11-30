@@ -26,3 +26,6 @@ payment:
 competitor:
   # 가상 경쟁자가 필요한 테스트만 켠다.
   enabled: false
+
+practice-queue:
+  admit-enabled: false

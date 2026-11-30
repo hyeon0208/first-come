@@ -8,7 +8,6 @@ enum class PerformanceErrorCode(
     override val message: String,
 ) : ErrorCode {
     ALREADY_IN_PROGRESS(HttpStatus.CONFLICT, "이미 진행 중인 예매가 있습니다."),
-    PRACTICE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금은 연습 자리가 모두 찼어요. 잠시 후 다시 시도해 주세요."),
     NOT_OPEN_YET(HttpStatus.CONFLICT, "판매 시작 시간 이전입니다."),
     NOT_ENTERED(HttpStatus.CONFLICT, "예매 화면에 먼저 입장해야 합니다."),
     SESSION_EXPIRED(HttpStatus.GONE, "세션이 만료되었습니다."),

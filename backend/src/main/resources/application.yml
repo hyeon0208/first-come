@@ -136,6 +136,16 @@ competitor:
       arrival-window: 25s
       quit-rate: 0.2
 
+# 연습 시작 줄(동시 연습 상한이 차면 서는 줄, design 3장 L1~L10)
+practice-queue:
+  # 이만큼 순번 조회가 없으면 떠난 것으로 보고 줄에서 뺀다(L7). 숨긴 탭은 브라우저가 1분에 한 번만 물을 수 있어 90초다
+  silent-after: 90s
+  # 차례를 잡아 두는 시간(L4). 지나면 차례 놓침
+  turn-duration: 30s
+  # 떠난 사람을 빼고 빈 자리만큼 차례를 주는 주기. 차례 알림이 닿는 데 최대 이만큼 더 걸린다
+  admit-interval: 5s
+  admit-enabled: true
+
 reservation:
   # 장당 예매수수료
   fee-per-ticket: 2000
