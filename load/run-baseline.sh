@@ -27,12 +27,14 @@ RUNS=${RUNS:-1}
 # 어디에 뜬 서버를 재나. compose(기본) 또는 k3d. k3d는 먼저 띄운다:
 #   BOOKING_MAX_ACTIVE_PERFORMANCES=1000 k8s/up.sh 1x2cpu
 TARGET=${TARGET:-compose}
+# 돌릴 k6 스크립트. 연습 시작 줄 한계 실험은 practice-queue.js(그때 VUS_LIST는 대기자 수, 서버는 상한 5로 띄운다)
+SCRIPT=${SCRIPT:-baseline.js}
 if [[ "$TARGET" == "k3d" ]]; then
   BASE_URL=${BASE_URL:-http://host.docker.internal:8090}
 else
   BASE_URL=${BASE_URL:-http://host.docker.internal:8080}
 fi
-NAME=$(date +%Y-%m-%d)-raw
+NAME=${NAME:-$(date +%Y-%m-%d)-raw}
 OUT=load/results/$NAME
 mkdir -p "$OUT"
 
@@ -104,13 +106,15 @@ sample() {
 for vus in $VUS_LIST; do
  for run in $(seq 1 "$RUNS"); do
   label="$vus-think$THINK_SECONDS-poll$POLL_SECONDS-run$run"
+  # 단계마다 앞서 돌릴 명령(예: 연습 시작 줄 실험에서 앞 단계의 줄과 회차를 비우기)
+  [[ -n "${BEFORE_RUN:-}" ]] && eval "$BEFORE_RUN"
   echo "== 동시 연습 ${vus}개, 입장 뒤 쉬는 시간 ${THINK_SECONDS}초, 자동 갱신 ${POLL_SECONDS}초, ${run}번째"
   echo "시작 mysql $(mysql_status)" > "$OUT/samples-$label.txt"
   echo "시작 pool timeout=$(pool_timeouts)" >> "$OUT/samples-$label.txt"
   sample >> "$OUT/samples-$label.txt" &
   sample_pid=$!
-  docker run --rm -i -v "$PWD/load:/load" -e BASE_URL="$BASE_URL" -e VUS="$vus" -e DURATION="$DURATION" -e THINK_SECONDS="$THINK_SECONDS" -e POLL_SECONDS="$POLL_SECONDS" -e PROBE="${PROBE:-0}" -e PROBE_MAX="${PROBE_MAX:-5m}" -e DIFFICULTY="${DIFFICULTY:-HARD}" -e SUMMARY_PATH="/load/results/$NAME/summary-$label.json" \
-    grafana/k6 run --quiet /load/baseline.js | tee "$OUT/summary-$label.txt"
+  docker run --rm -i -v "$PWD/load:/load" -e BASE_URL="$BASE_URL" -e VUS="$vus" -e DURATION="$DURATION" -e THINK_SECONDS="$THINK_SECONDS" -e POLL_SECONDS="$POLL_SECONDS" -e JOIN_SECONDS="${JOIN_SECONDS:-60}" -e PROBE="${PROBE:-0}" -e PROBE_MAX="${PROBE_MAX:-5m}" -e DIFFICULTY="${DIFFICULTY:-HARD}" -e SUMMARY_PATH="/load/results/$NAME/summary-$label.json" \
+    grafana/k6 run --quiet "/load/$SCRIPT" | tee "$OUT/summary-$label.txt"
   kill "$sample_pid" 2>/dev/null || true
   wait "$sample_pid" 2>/dev/null || true
   echo "끝 mysql $(mysql_status)" >> "$OUT/samples-$label.txt"
