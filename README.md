@@ -56,7 +56,7 @@ docs/adr/       되돌리기 어려운 결정의 기록
 GLOSSARY.md     용어
 ```
 
-백엔드는 모듈로 나뉜다: `user`(닉네임과 세션), `show`(공연과 좌석 배치), `performance`(회차와 좌석 상태), `reservation`(예매와 결제), `competitor`(가상 경쟁자), `record`(연습 기록). 모듈은 `application` 패키지만 서로에게 공개하고, 모듈 사이에는 FK를 두지 않는다.
+백엔드는 모듈로 나뉜다: `user`(닉네임과 세션), `show`(공연과 좌석 배치), `performance`(회차와 좌석 상태), `reservation`(예매와 결제), `competitor`(가상 경쟁자), `record`(연습 기록), `practicequeue`(연습 시작 줄. 저장소는 `PRACTICE_QUEUE_STORE=mysql|redis`). 모듈은 `application` 패키지만 서로에게 공개하고, 모듈 사이에는 FK를 두지 않는다.
 
 좌석 상태는 `선택 가능 → 가선점 → 선점 → 결제 중 → 예매 완료`로 바뀌고, 모든 전환은 "지금 이 상태이고, 이 참가자의 것이고, 만료되지 않았을 때만"을 조건으로 건 UPDATE 한 문장이다(`docs/adr/0001`). 결제는 트랜잭션 밖에서 부르고, 부르기 전에 좌석을 결제 중으로 잠근다(`docs/adr/0002`).
 
@@ -73,6 +73,9 @@ GLOSSARY.md     용어
 | 7 | compose 한 번으로 네 서비스가 뜬다 | `scripts/check-compose.sh` |
 | 8 | 동시 연습 수를 올려 가며 처리량, 응답 시간, 먼저 막히는 곳을 잰다 | `load/run-baseline.sh` (결과는 `load/results/`) |
 | 9 | 이 서비스에 없는 규칙과 이름이 들어오지 않았다 | `scripts/check-no-traces.sh` |
+| 10 | 연습 자리가 차면 줄에 서고, 줄 선 순서대로 차례(30초)를 받는다. 서버 2대에서도 상한을 넘거나 두 번 입장시키지 않는다(MySQL·Redis 같은 검사) | `PracticeQueueTest`, `RedisPracticeQueueTest`, `frontend/e2e/practice-line.spec.ts`(상한 1로 띄운 뒤) |
+| 11 | Redis가 내려가도 진행 중인 연습은 계속되고 줄 서기만 503이다 | `scripts/check-redis-down.sh` (`PRACTICE_QUEUE_STORE=redis`로 띄운 뒤) |
+| 12 | 연습 시작 줄의 대기 인원을 올려 가며 MySQL과 Redis를 비교한다 | `SCRIPT=practice-queue.js load/run-baseline.sh` (결과는 `load/results/2026-12-01-practice-queue.md`) |
 
 난이도별 매진 시간은 `./gradlew :backend:test -Pslow`(`DifficultyCalibrationTest`)로 잰다.
 
