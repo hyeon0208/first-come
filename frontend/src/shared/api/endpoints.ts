@@ -5,6 +5,7 @@ import type {
   DifficultyInfo,
   HoldResult,
   Performance,
+  PracticeQueueStatus,
   PracticeRecord,
   QueueState,
   Quote,
@@ -13,6 +14,7 @@ import type {
   SeatMapData,
   SeatStatuses,
   Show,
+  StartPracticeResult,
   User,
 } from './types'
 
@@ -34,8 +36,13 @@ export const api = {
   getSeatMap: (showId: number) => request<SeatMapData>(`/shows/${showId}/seat-map`),
   getDifficulties: () => request<DifficultyInfo[]>('/difficulties'),
 
-  createPerformance: (showId: number, difficulty: Difficulty) =>
-    request<Performance>('/performances', { method: 'POST', body: { showId, difficulty } }),
+  // 자리가 있으면 회차를 만들고, 없으면 연습 시작 줄에 선다. 회차에는 id가 있고 줄 상태에는 없다.
+  startPractice: async (showId: number, difficulty: Difficulty): Promise<StartPracticeResult> => {
+    const body = await request<Performance | PracticeQueueStatus>('/performances', { method: 'POST', body: { showId, difficulty } })
+    return 'id' in body ? { kind: 'created', performance: body } : { kind: 'queued', queue: body }
+  },
+  getPracticeQueue: () => request<PracticeQueueStatus>('/practice-queue/me'),
+  leavePracticeQueue: () => request<void>('/practice-queue/me', { method: 'DELETE' }),
   // 진행 중인 회차가 없으면 null
   getCurrentPerformance: async (): Promise<Performance | null> => (await request<Performance | undefined>('/performances/current')) ?? null,
   abandonCurrentPerformance: () => request<void>('/performances/current/abandon', { method: 'POST' }),

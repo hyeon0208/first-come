@@ -79,6 +79,23 @@ export interface Performance {
   serverNow: string
 }
 
+// 연습 시작 줄에서의 내 상태. position·aheadCount는 대기일 때만, turnExpiresAt은 차례일 때만 있다.
+export interface PracticeQueueStatus {
+  status: 'WAITING' | 'TURN' | 'MISSED' | 'REMOVED' | 'NONE'
+  position: number | null
+  aheadCount: number | null
+  initialPosition: number | null
+  // 모르면 null
+  estimatedWaitSeconds: number | null
+  turnExpiresAt: string | null
+  serverNow: string
+  showId: number | null
+  difficulty: Difficulty | null
+}
+
+// 연습 시작의 결과: 회차를 만들었거나(201) 줄에 섰거나(202)
+export type StartPracticeResult = { kind: 'created'; performance: Performance } | { kind: 'queued'; queue: PracticeQueueStatus }
+
 export interface BookingState {
   performanceId: number
   showId: number

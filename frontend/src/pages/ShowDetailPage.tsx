@@ -1,4 +1,6 @@
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
 import { Calendar } from '@astryxdesign/core/Calendar'
 import { Card } from '@astryxdesign/core/Card'
 import { Grid, GridSpan } from '@astryxdesign/core/Grid'
@@ -13,11 +15,12 @@ import { Token } from '@astryxdesign/core/Token'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useBlocker, useNavigate, useParams } from 'react-router'
+import { isInLine, lineView, PracticeLineBox, usePracticeLine } from '../features/practice-line'
 import { DifficultyPicker, InProgressBanner, OpenCountdownButton, openCountdownLabel, resumePath } from '../features/practice-start'
 import { isApiError } from '../shared/api/client'
 import { api } from '../shared/api/endpoints'
-import type { Difficulty, Performance, Show } from '../shared/api/types'
+import type { Difficulty, Performance, PracticeQueueStatus, Show } from '../shared/api/types'
 import { useAsync } from '../shared/hooks/useAsync'
 import { useNow } from '../shared/hooks/useNow'
 import { MESSAGES } from '../shared/messages'
@@ -43,8 +46,14 @@ function started(performance: Performance): StartedPerformance {
 export function ShowDetailPage() {
   const showId = Number(useParams().showId)
   const detail = useAsync(async () => {
-    const [show, difficulties, current] = await Promise.all([api.getShow(showId), api.getDifficulties(), api.getCurrentPerformance()])
-    return { show, difficulties, current: current ? started(current) : null }
+    // 줄 상태를 못 읽어도 상세는 보여 준다(줄에 서 있지 않은 것으로 둔다).
+    const [show, difficulties, current, queue] = await Promise.all([
+      api.getShow(showId),
+      api.getDifficulties(),
+      api.getCurrentPerformance(),
+      api.getPracticeQueue().catch(() => null),
+    ])
+    return { show, difficulties, current: current ? started(current) : null, queue }
   }, [showId])
 
   return (
@@ -65,19 +74,31 @@ function ShowDetail({
   show,
   difficulties,
   current: initialCurrent,
+  queue: initialQueue,
   onChanged,
 }: {
   show: Show
   difficulties: Awaited<ReturnType<typeof api.getDifficulties>>
   current: StartedPerformance | null
+  queue: PracticeQueueStatus | null
   onChanged: () => void
 }) {
   const navigate = useNavigate()
   const showToast = useToast()
+  const now = useNow()
   const [current, setCurrent] = useState(initialCurrent)
-  const [difficulty, setDifficulty] = useState<Difficulty>(initialCurrent?.performance.difficulty ?? 'NORMAL')
+  const line = usePracticeLine(initialQueue)
+  const [difficulty, setDifficulty] = useState<Difficulty>(initialCurrent?.performance.difficulty ?? initialQueue?.difficulty ?? 'NORMAL')
   const [isCreating, setIsCreating] = useState(false)
-  const [isFull, setIsFull] = useState(false)
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
+
+  // 연습 시작 줄: 이 공연의 줄 상자(대기·차례·놓침·빠짐)와, 다른 공연의 줄에 서 있는지.
+  const lineHere = line.queue && line.queue.status !== 'NONE' && line.queue.showId === show.id ? line.queue : null
+  const lineElsewhere = isInLine(line.queue) && line.queue?.showId !== show.id ? line.queue : null
+  const isInLineHere = isInLine(lineHere)
+  // 줄에 선 채 다른 화면으로 가려 하면 확인을 받는다(design L6).
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => isInLineHere && currentLocation.pathname !== nextLocation.pathname)
 
   // 이 공연에서 막 시작해 아직 입장하지 않은 회차만 카운트다운으로 이어 보여 준다. 그 밖의 진행 중 회차는 띠로 알린다.
   const mine = current && current.performance.showId === show.id && current.performance.enteredAt === null ? current : null
@@ -87,17 +108,46 @@ function ShowDetail({
   // 공연일 하나만 고를 수 있고 이미 골라져 있다.
   const calendarDate = showDate as CalendarDate
 
+  // 연습 시작·차례에서 연습 시작·다시 줄 서기가 모두 이 요청 하나다. 자리가 없으면 서버가 줄에 세운다.
   async function start() {
     setIsCreating(true)
-    setIsFull(false)
     try {
-      setCurrent(started(await api.createPerformance(show.id, difficulty)))
+      const result = await api.startPractice(show.id, lineHere?.difficulty ?? difficulty)
+      if (result.kind === 'created') {
+        line.setQueue(null)
+        setCurrent(started(result.performance))
+      } else {
+        line.setQueue(result.queue)
+        if (result.queue.difficulty) setDifficulty(result.queue.difficulty)
+      }
     } catch (error) {
-      if (isApiError(error, 'PRACTICE_FULL')) setIsFull(true)
-      else if (isApiError(error, 'ALREADY_IN_PROGRESS')) onChanged()
+      if (isApiError(error, 'ALREADY_IN_PROGRESS')) onChanged()
       else showToast({ body: MESSAGES.generalError, type: 'error' })
     } finally {
       setIsCreating(false)
+    }
+  }
+
+  async function confirmLeave() {
+    setIsLeaving(true)
+    try {
+      await api.leavePracticeQueue()
+      line.setQueue(null)
+      setIsAskingToLeave(false)
+      if (blocker.state === 'blocked') blocker.proceed()
+    } catch {
+      showToast({ body: MESSAGES.generalError, type: 'error' })
+    } finally {
+      setIsLeaving(false)
+    }
+  }
+
+  async function leaveOtherLine() {
+    try {
+      await api.leavePracticeQueue()
+      line.setQueue(null)
+    } catch {
+      showToast({ body: MESSAGES.generalError, type: 'error' })
     }
   }
 
@@ -119,23 +169,65 @@ function ShowDetail({
         <Card padding={5}>
           <VStack gap={4}>
             {other && <InProgressBanner onResume={() => navigate(resumePath(other.performance))} onRestart={restart} />}
-            {isFull && <Banner status="warning" title={MESSAGES.practiceFull} collapsible={false} />}
+            {lineElsewhere && (
+              <Banner
+                status="info"
+                title={MESSAGES.practiceLine.otherShow}
+                collapsible={false}
+                endContent={
+                  <HStack gap={2}>
+                    <Button label={MESSAGES.buttons.goToLine} size="sm" variant="primary" onClick={() => navigate(`/shows/${lineElsewhere.showId}`)} />
+                    <Button label={MESSAGES.buttons.leaveLine} size="sm" onClick={leaveOtherLine} />
+                  </HStack>
+                }
+              />
+            )}
             <Calendar mode="single" value={calendarDate} min={calendarDate} max={calendarDate} focusDate={calendarDate} />
             <SelectableCard label={showTime} isSelected onChange={() => undefined} padding={2}>
               <Text weight="semibold">{showTime}</Text>
             </SelectableCard>
             <Text color="secondary">{MESSAGES.noSeatCount}</Text>
-            <DifficultyPicker difficulties={difficulties} value={difficulty} isLocked={isCreating || current !== null} onChange={setDifficulty} />
-            <OpenCountdownButton
-              openAt={mine?.openAt ?? null}
-              isCreating={isCreating}
-              isDisabled={other !== null}
-              onStart={start}
-              onBook={() => mine && navigate(`/practice/${mine.performance.id}/waiting`)}
+            <DifficultyPicker
+              difficulties={difficulties}
+              value={lineHere?.difficulty ?? difficulty}
+              isLocked={isCreating || current !== null || isInLineHere}
+              onChange={setDifficulty}
             />
+            {lineHere ? (
+              <PracticeLineBox
+                view={lineView(lineHere, line.turnEndsAt, now)}
+                isUnstable={line.isUnstable}
+                isStarting={isCreating}
+                onStart={start}
+                onRejoin={start}
+                onLeave={() => setIsAskingToLeave(true)}
+              />
+            ) : (
+              <OpenCountdownButton
+                openAt={mine?.openAt ?? null}
+                isCreating={isCreating}
+                isDisabled={other !== null || lineElsewhere !== null}
+                onStart={start}
+                onBook={() => mine && navigate(`/practice/${mine.performance.id}/waiting`)}
+              />
+            )}
           </VStack>
         </Card>
       </GridSpan>
+      <AlertDialog
+        isOpen={isAskingToLeave || blocker.state === 'blocked'}
+        onOpenChange={(isOpen) => {
+          if (isOpen) return
+          setIsAskingToLeave(false)
+          if (blocker.state === 'blocked') blocker.reset()
+        }}
+        title={MESSAGES.practiceLine.leave.title}
+        description={MESSAGES.practiceLine.leave.description}
+        cancelLabel={MESSAGES.practiceLine.leave.cancel}
+        actionLabel={MESSAGES.practiceLine.leave.action}
+        isActionLoading={isLeaving}
+        onAction={confirmLeave}
+      />
     </Grid>
   )
 }
@@ -178,6 +270,7 @@ function ShowInfo({ show, showDate, showTime, openAt }: { show: Show; showDate: 
           <MetadataListItem label="가선점">7분 (좌석은 누르는 순간 가선점)</MetadataListItem>
           <MetadataListItem label="예매 가능 시간">7분</MetadataListItem>
           <MetadataListItem label="매수 제한">1인 4매</MetadataListItem>
+          <MetadataListItem label="동시 연습">{MESSAGES.guide.limit}</MetadataListItem>
           <MetadataListItem label="대기순서">{MESSAGES.guide.queue}</MetadataListItem>
           <MetadataListItem label="매진">{MESSAGES.guide.soldOut}</MetadataListItem>
         </MetadataList>
