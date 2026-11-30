@@ -30,6 +30,9 @@ interface PracticeQueueStore {
 
     fun hasTurn(userId: Long): Boolean
 
+    // 그중 차례를 쥔(끝나는 시각 전) 사용자와 차례가 끝나는 시각
+    fun findTurns(userIds: Collection<Long>): Map<Long, LocalDateTime>
+
     fun now(): LocalDateTime
 }
 

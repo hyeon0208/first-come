@@ -105,5 +105,15 @@ class MySqlPracticeQueueStore(
             userId,
         )!! > 0
 
+    override fun findTurns(userIds: Collection<Long>): Map<Long, LocalDateTime> {
+        if (userIds.isEmpty()) return emptyMap()
+        return jdbcTemplate.query(
+            "SELECT user_id, turn_expires_at FROM practice_queue WHERE status = 'TURN' AND turn_expires_at > NOW(6) " +
+                "AND user_id IN (${userIds.joinToString(",") { "?" }})",
+            { rs, _ -> rs.getLong("user_id") to rs.getTimestamp("turn_expires_at").toLocalDateTime() },
+            *userIds.toTypedArray(),
+        ).toMap()
+    }
+
     override fun now(): LocalDateTime = jdbcTemplate.queryForObject("SELECT NOW(6)", LocalDateTime::class.java)!!
 }
