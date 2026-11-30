@@ -35,6 +35,6 @@ class DatabaseCleaner(
 
     companion object {
         // shedlock: ShedLock은 한 번 만든 잠금 행이 있다고 기억하고 그 뒤로는 UPDATE만 한다. 행을 지우면 그 잠금을 다시 얻지 못한다.
-        private val KEPT_TABLES = setOf("flyway_schema_history", "venues", "seats", "shows", "show_seat_prices", "performance_creation_lock", "shedlock")
+        private val KEPT_TABLES = setOf("flyway_schema_history", "venues", "seats", "shows", "show_seat_prices", "performance_creation_lock", "practice_queue_lock", "shedlock")
     }
 }

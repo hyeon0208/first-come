@@ -106,6 +106,17 @@ CREATE TABLE performance_creation_lock
 INSERT INTO performance_creation_lock (id)
 VALUES (1);
 
+-- 연습 시작 줄 서기 잠금: 행 하나만 있다. MySQL 줄에 설 때 이 행을 쓰기 잠금으로 잡아, 동시에 선 사람들이 같은 순서를 보지 않게 한다.
+-- 회차 만들기 잠금과 따로 둔다. 줄에 누가 있으면 회차 만들기 잠금 없이 줄에 서기 때문이다(spec 6장 0번). 쥐는 시간은 줄 한 행 넣는 동안뿐이다.
+CREATE TABLE practice_queue_lock
+(
+    id TINYINT NOT NULL,
+    PRIMARY KEY (id)
+);
+
+INSERT INTO practice_queue_lock (id)
+VALUES (1);
+
 -- 연습 시작 줄: 동시 연습 상한이 차서 회차를 바로 만들지 못한 사용자가 서는 줄. 사용자마다 한 행이다.
 -- 순서는 id(자동 증가) 순이다. 다시 서면 행을 지우고 새로 넣어 맨 뒤로 간다.
 -- status: WAITING(대기), TURN(차례, turn_expires_at까지), MISSED(차례 놓침), REMOVED(오래 소식이 없어 빠짐).

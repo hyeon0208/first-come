@@ -11,13 +11,15 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
 // 연습 시작 줄의 MySQL 구현(spec 6장). 순서는 id 순이고, 시각은 DB 시각(NOW(6))이다.
-// 줄 서기는 회차 만들기 잠금 안에서만 불려(PerformanceWriteService.startPractice) 앞지르기와 순서 계산이 겹치지 않는다.
+// 줄 서기는 줄 서기 잠금(practice_queue_lock)을 잡아 한 줄로 넣는다. 회차 만들기 잠금과는 따로다(spec 6장 0번).
 @Repository
 @ConditionalOnProperty("practice-queue.store", havingValue = "mysql", matchIfMissing = true)
 class MySqlPracticeQueueStore(
     private val jdbcTemplate: JdbcTemplate,
 ) : PracticeQueueStore {
+    // 줄 서기 잠금을 잡고 넣는다. 잠금 없이 동시에 넣으면 READ COMMITTED에서 서로의 아직 확정되지 않은 행을 못 봐 같은 순서를 받는다.
     override fun join(userId: Long, showId: Long, difficulty: Difficulty) {
+        jdbcTemplate.queryForObject("SELECT id FROM practice_queue_lock WHERE id = 1 FOR UPDATE", Int::class.java)
         // 끝난 자리(놓침·빠짐, 정리 작업이 아직 놓침으로 바꾸지 않은 지난 차례)는 지우고 맨 뒤에 새로 선다.
         jdbcTemplate.update(
             "DELETE FROM practice_queue WHERE user_id = ? AND (status IN ('MISSED', 'REMOVED') OR (status = 'TURN' AND turn_expires_at <= NOW(6)))",

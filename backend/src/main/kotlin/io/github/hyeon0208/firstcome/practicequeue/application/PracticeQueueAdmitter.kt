@@ -38,7 +38,12 @@ class PracticeQueueAdmission(
         val active = performanceWriteService.lockCreationAndCountActive()
         store.markGone(properties.silentAfter)
         val free = (bookingProperties.maxActivePerformances - active - store.turnHolderCount()).toInt()
-        val userIds = store.grantTurns(free, properties.turnDuration)
+        val granted = store.grantTurns(free, properties.turnDuration)
+        // 줄에 서는 것은 회차 만들기 잠금 밖에서도 일어나서(spec 6장 0번), 같은 사람이 다른 탭에서 연습을 시작했을 수 있다.
+        // 그런 사람의 차례는 거둔다. 그 자리는 다음 입장시키기(5초 뒤)에 다음 사람에게 간다.
+        val practicing = performanceWriteService.practicingAmong(granted)
+        practicing.forEach(store::remove)
+        val userIds = granted - practicing
         if (userIds.isNotEmpty()) logger.info("연습 시작 줄 차례 userIds={}", userIds)
         return userIds
     }

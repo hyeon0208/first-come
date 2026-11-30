@@ -22,6 +22,9 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // 연습 시작 줄(design 3장 L1~L7, spec 6장). 상한을 2로 줄여 잰다. 입장시키기는 주기 작업 대신 직접 부른다.
 // 같은 검사를 MySQL 구현(이 클래스)과 Redis 구현(RedisPracticeQueueTest)에 돌린다.
@@ -55,6 +58,9 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     private fun start(userId: Long, showId: Long = 1, difficulty: Difficulty = Difficulty.EASY): StartPracticeResult =
         performanceWriteService.startPractice(userId, CreatePerformanceRequest(showId = showId, difficulty = difficulty))
@@ -223,6 +229,64 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
 
                 then("지난 차례를 버리고 맨 뒤에 새로 선다") {
                     result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                }
+            }
+        }
+
+        given("줄에 누가 서 있고, 다른 요청이 회차 만들기 잠금을 쥐고 있을 때") {
+            fixture.createPerformance(fixture.createUser())
+            fixture.createPerformance(fixture.createUser())
+            start(fixture.createUser())
+            val newcomer = fixture.createUser()
+            val lockHeld = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val holder = Thread {
+                transactionTemplate.execute {
+                    jdbcTemplate.queryForObject("SELECT id FROM performance_creation_lock WHERE id = 1 FOR UPDATE", Int::class.java)
+                    lockHeld.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                }
+            }.apply { start() }
+            lockHeld.await(5, TimeUnit.SECONDS)
+
+            `when`("새로 온 사람이 연습 시작을 누르면") {
+                val started = System.nanoTime()
+                val result = runCatching { start(newcomer) }
+                val elapsedMillis = (System.nanoTime() - started) / 1_000_000
+                release.countDown()
+                holder.join()
+
+                then("잠금을 기다리지 않고 바로 줄 뒤에 선다(spec 6장 0번)") {
+                    result.getOrThrow().shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
+                    (elapsedMillis < 2_000) shouldBe true
+                }
+            }
+        }
+
+        given("줄 맨 앞 사람이 다른 탭에서 이미 연습을 시작했을 때") {
+            val users = List(2) { fixture.createUser() }
+            val occupied = fixture.createPerformance(users[0])
+            fixture.createPerformance(users[1])
+            val front = fixture.createUser().also { start(it) }
+            val next = fixture.createUser().also { start(it) }
+            performanceWriteService.end(occupied, PerformanceResult.ABANDONED)
+            // 다른 탭이 회차를 만든 것처럼, 줄에 남긴 채 회차를 하나 더 둔다.
+            jdbcTemplate.update(
+                "UPDATE performances SET status = 'ACTIVE', result = NULL, ended_at = NULL, active_user_id = ?, user_id = ? WHERE id = ?",
+                front,
+                front,
+                occupied,
+            )
+            jdbcTemplate.update("UPDATE performances SET status = 'ENDED', result = 'ABANDONED', ended_at = NOW(6), active_user_id = NULL WHERE active_user_id = ?", users[1])
+
+            `when`("입장시키기가 두 번 돌면") {
+                val first = admission.admit()
+                val second = admission.admit()
+
+                then("이미 연습 중인 사람의 차례는 거두고 줄에서 빼며, 그 자리는 다음 입장시키기에 뒷사람이 받는다") {
+                    first shouldBe emptyList()
+                    status(front).status shouldBe PracticeQueueState.NONE
+                    second shouldBe listOf(next)
                 }
             }
         }
