@@ -74,7 +74,7 @@ GLOSSARY.md     용어
 | 8 | 동시 연습 수를 올려 가며 처리량, 응답 시간, 먼저 막히는 곳을 잰다 | `load/run-baseline.sh` (결과는 `load/results/`) |
 | 9 | 이 서비스에 없는 규칙과 이름이 들어오지 않았다 | `scripts/check-no-traces.sh` |
 | 10 | 연습 자리가 차면 줄에 서고, 줄 선 순서대로 차례(30초)를 받는다. 서버 2대에서도 상한을 넘거나 두 번 입장시키지 않는다(MySQL·Redis 같은 검사) | `PracticeQueueTest`, `RedisPracticeQueueTest`, `frontend/e2e/practice-line.spec.ts`(상한 1로 띄운 뒤) |
-| 11 | Redis가 내려가도 진행 중인 연습은 계속되고 줄 서기만 503이다 | `scripts/check-redis-down.sh` (`PRACTICE_QUEUE_STORE=redis`로 띄운 뒤) |
+| 11 | Redis가 내려가도 진행 중인 연습은 계속되고, 새 연습 시작과 순번 조회만 503이다 | `scripts/check-redis-down.sh` (`PRACTICE_QUEUE_STORE=redis`로 띄운 뒤) |
 | 12 | 연습 시작 줄의 대기 인원을 올려 가며 MySQL과 Redis를 비교한다 | `SCRIPT=practice-queue.js load/run-baseline.sh` (결과는 `load/results/2026-12-01-practice-queue.md`) |
 
 난이도별 매진 시간은 `./gradlew :backend:test -Pslow`(`DifficultyCalibrationTest`)로 잰다.
