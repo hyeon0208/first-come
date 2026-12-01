@@ -77,8 +77,10 @@ class PerformanceWriteService(
                 )
         if (!canCreate) return StartPracticeResult.Queued(practiceQueue.join(userId, request.showId, request.difficulty))
         val chosen = turn ?: request
+        val created = createPerformance(userId, chosen, showReadService.getSeats(chosen.showId), now)
+        // 회차를 만든 뒤에 줄에서 뺀다. Redis 줄은 이 트랜잭션과 함께 되돌아가지 않으므로, 회차 만들기가 실패하면 차례가 남아 있어야 한다.
         practiceQueue.remove(userId)
-        return StartPracticeResult.Created(createPerformance(userId, chosen, showReadService.getSeats(chosen.showId), now))
+        return StartPracticeResult.Created(created)
     }
 
     // 회차 만들기 잠금을 잡고 진행 중 회차를 센다. 연습 시작 줄이 차례를 줄 때 쓴다(잠금은 트랜잭션이 끝날 때 풀린다).

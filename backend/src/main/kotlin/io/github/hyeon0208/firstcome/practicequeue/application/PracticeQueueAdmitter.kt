@@ -32,7 +32,8 @@ class PracticeQueueAdmission(
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    // 잠금을 먼저 잡는다. 연습 시작도 "잠금 → 줄" 순서라 서로 엇갈려 기다리지 않는다.
+    // 회차 만들기 잠금을 먼저 잡는다. 연습 시작도 "회차 만들기 잠금 → 줄" 순서이고, 잠금 없이 줄에 서는 경우(spec 6장 0번)는
+    // 회차 만들기 잠금을 잡지 않으므로 서로 엇갈려 기다리지 않는다.
     @Transactional
     fun admit(): List<Long> {
         val active = performanceWriteService.lockCreationAndCountActive()

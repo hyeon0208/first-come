@@ -81,6 +81,11 @@ class MySqlPracticeQueueStore(
             """.trimIndent(),
             silentAfter.toNanos() / 1_000,
         )
+        // 놓침·빠짐은 다시 물었을 때 알려 주려고 남겨 둔다. 한 시간이 지나면 지운다(Redis 구현의 EXPIRE와 같은 시간).
+        jdbcTemplate.update(
+            "DELETE FROM practice_queue WHERE status IN ('MISSED', 'REMOVED') AND updated_at < NOW(6) - INTERVAL ? SECOND",
+            GONE_KEPT_SECONDS,
+        )
     }
 
     override fun grantTurns(count: Int, turnDuration: Duration): List<Long> {
@@ -117,4 +122,8 @@ class MySqlPracticeQueueStore(
     }
 
     override fun now(): LocalDateTime = jdbcTemplate.queryForObject("SELECT NOW(6)", LocalDateTime::class.java)!!
+
+    private companion object {
+        const val GONE_KEPT_SECONDS = 3600
+    }
 }

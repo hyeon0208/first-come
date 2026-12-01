@@ -5,7 +5,10 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import io.github.hyeon0208.firstcome.practicequeue.domain.PracticeQueueErrorCode
+import io.github.hyeon0208.firstcome.support.error.BusinessException
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
@@ -24,26 +27,36 @@ class PracticeQueueEvents(
     private val notified = ConcurrentHashMap<Long, LocalDateTime>()
 
     fun connect(userId: Long): SseEmitter {
-        val emitter = SseEmitter(TIMEOUT.toMillis())
-        val list = emitters.computeIfAbsent(userId) { CopyOnWriteArrayList() }
-        list += emitter
-        // 빈 목록은 지워, 한 번 붙었던 사용자가 맵에 쌓이지 않게 한다.
-        val remove = Runnable {
-            list.remove(emitter)
-            emitters.computeIfPresent(userId) { _, current -> current.ifEmpty { null } }
-        }
-        emitter.onCompletion(remove)
-        emitter.onTimeout(remove)
-        emitter.onError { remove.run() }
         // 다시 붙었을 때 이미 차례면 바로 알린다(다른 탭에서 알렸어도 이 탭은 모른다).
-        store.findTurns(listOf(userId))[userId]?.let { send(userId, emitter, it) }
+        // 맵에 넣기 전에 조회한다. 저장소 오류로 여기서 끝나면 연결이 맵에 남지 않고 503으로 답한다.
+        val turn = try {
+            store.findTurns(listOf(userId))[userId]
+        } catch (exception: DataAccessException) {
+            logger.error("연습 시작 줄 저장소 오류", exception)
+            throw BusinessException(PracticeQueueErrorCode.PRACTICE_QUEUE_UNAVAILABLE)
+        }
+        val emitter = SseEmitter(TIMEOUT.toMillis())
+        // 넣기와 빼기를 같은 키의 compute 안에서 해, 빈 목록을 지우는 순간 다른 탭이 지워질 목록에 들어가지 않게 한다.
+        emitters.compute(userId) { _, current -> (current ?: CopyOnWriteArrayList()).apply { add(emitter) } }
+        emitter.onCompletion { detach(userId, emitter) }
+        emitter.onTimeout { detach(userId, emitter) }
+        emitter.onError { detach(userId, emitter) }
+        turn?.let { send(userId, emitter, it) }
         return emitter
+    }
+
+    // 빈 목록은 지워, 한 번 붙었던 사용자가 맵에 쌓이지 않게 한다.
+    private fun detach(userId: Long, emitter: SseEmitter) {
+        emitters.computeIfPresent(userId) { _, current -> current.apply { remove(emitter) }.ifEmpty { null } }
     }
 
     @Scheduled(fixedDelay = 1_000)
     fun notifyTurns() {
         val userIds = emitters.filterValues { it.isNotEmpty() }.keys
-        if (userIds.isEmpty()) return
+        if (userIds.isEmpty()) {
+            notified.clear()
+            return
+        }
         store.findTurns(userIds).forEach { (userId, expiresAt) ->
             if (notified.put(userId, expiresAt) != expiresAt) {
                 emitters[userId]?.forEach { send(userId, it, expiresAt) }
@@ -67,9 +80,9 @@ class PracticeQueueEvents(
             block(emitter)
         } catch (exception: IOException) {
             logger.debug("차례 알림 연결이 끊김 userId={}", userId)
-            emitters[userId]?.remove(emitter)
+            detach(userId, emitter)
         } catch (exception: IllegalStateException) {
-            emitters[userId]?.remove(emitter)
+            detach(userId, emitter)
         }
     }
 

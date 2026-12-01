@@ -233,6 +233,31 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
             }
         }
 
+        given("차례를 놓친 사람과 줄에서 빠진 사람이 있을 때") {
+            fixture.createPerformance(fixture.createUser())
+            fixture.createPerformance(fixture.createUser())
+            val removed = fixture.createUser().also { start(it) }
+            val missed = fixture.createUser().also { start(it) }
+            val recentlyRemoved = fixture.createUser().also { start(it) }
+            control.lastSeen(removed, 91)
+            control.lastSeen(recentlyRemoved, 91)
+            control.expiredTurn(missed)
+            admission.admit()
+            control.goneSince(removed, 3601)
+            control.goneSince(missed, 3601)
+            control.goneSince(recentlyRemoved, 3599)
+
+            `when`("한 시간이 지난 뒤 입장시키기가 돌면") {
+                admission.admit()
+
+                then("한 시간 지난 놓침·빠짐은 지워지고, 한 시간이 안 된 것은 남는다") {
+                    status(removed).status shouldBe PracticeQueueState.NONE
+                    status(missed).status shouldBe PracticeQueueState.NONE
+                    status(recentlyRemoved).status shouldBe PracticeQueueState.REMOVED
+                }
+            }
+        }
+
         given("줄에 누가 서 있고, 다른 요청이 회차 만들기 잠금을 쥐고 있을 때") {
             fixture.createPerformance(fixture.createUser())
             fixture.createPerformance(fixture.createUser())
