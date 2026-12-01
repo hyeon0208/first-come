@@ -26,6 +26,9 @@ interface PracticeQueueStore {
     // 차례를 쥔(끝나는 시각 전) 사람 수
     fun turnHolderCount(): Int
 
+    // 차례를 쥔(끝나는 시각 전) 사용자
+    fun turnHolders(): List<Long>
+
     fun waitingCount(): Int
 
     // 그중 차례를 쥔(끝나는 시각 전) 사용자와 차례가 끝나는 시각

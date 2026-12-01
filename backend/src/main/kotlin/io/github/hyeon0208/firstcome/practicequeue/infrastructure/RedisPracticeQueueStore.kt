@@ -70,6 +70,8 @@ class RedisPracticeQueueStore(
 
     override fun turnHolderCount(): Int = redis.execute(TURN_HOLDERS, listOf(TURNS)).toInt()
 
+    override fun turnHolders(): List<Long> = redis.execute(TURN_HOLDER_IDS, listOf(TURNS)).map(String::toLong)
+
     override fun waitingCount(): Int = redis.opsForZSet().zCard(WAITING)?.toInt() ?: 0
 
     override fun findTurns(userIds: Collection<Long>): Map<Long, LocalDateTime> {
@@ -187,6 +189,12 @@ class RedisPracticeQueueStore(
         ) as RedisScript<List<String>>
 
         private val TURN_HOLDERS = RedisScript.of<Long>(NOW_MS + "return redis.call('ZCOUNT', KEYS[1], '(' .. now, '+inf')", Long::class.java)
+
+        @Suppress("UNCHECKED_CAST")
+        private val TURN_HOLDER_IDS = RedisScript.of(
+            NOW_MS + "return redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. now, '+inf')",
+            List::class.java,
+        ) as RedisScript<List<String>>
 
         // { 사용자, 차례 끝, 사용자, 차례 끝, … } (끝나지 않은 차례만)
         @Suppress("UNCHECKED_CAST")

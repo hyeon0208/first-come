@@ -108,6 +108,9 @@ class MySqlPracticeQueueStore(
     override fun turnHolderCount(): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM practice_queue WHERE status = 'TURN' AND turn_expires_at > NOW(6)", Int::class.java)!!
 
+    override fun turnHolders(): List<Long> =
+        jdbcTemplate.queryForList("SELECT user_id FROM practice_queue WHERE status = 'TURN' AND turn_expires_at > NOW(6)", Long::class.java).filterNotNull()
+
     override fun waitingCount(): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM practice_queue WHERE status = 'WAITING'", Int::class.java)!!
 

@@ -316,6 +316,33 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
             }
         }
 
+        given("차례를 쥔 사람이 이미 다른 탭에서 연습 중일 때(지난 입장시키기가 거두지 못함)") {
+            val users = List(2) { fixture.createUser() }
+            val occupied = fixture.createPerformance(users[0])
+            fixture.createPerformance(users[1])
+            val holder = fixture.createUser().also { start(it) }
+            val next = fixture.createUser().also { start(it) }
+            performanceWriteService.end(occupied, PerformanceResult.ABANDONED)
+            admission.admit() shouldBe listOf(holder)
+            // 차례를 받은 뒤 다른 탭에서 회차를 만든 것처럼 둔다(줄에는 차례가 남음).
+            jdbcTemplate.update(
+                "UPDATE performances SET status = 'ACTIVE', result = NULL, ended_at = NULL, active_user_id = ?, user_id = ? WHERE id = ?",
+                holder,
+                holder,
+                occupied,
+            )
+            jdbcTemplate.update("UPDATE performances SET status = 'ENDED', result = 'ABANDONED', ended_at = NOW(6), active_user_id = NULL WHERE active_user_id = ?", users[1])
+
+            `when`("다음 입장시키기가 돌면") {
+                val granted = admission.admit()
+
+                then("남은 차례를 거두고, 그 자리를 뒷사람에게 준다") {
+                    status(holder).status shouldBe PracticeQueueState.NONE
+                    granted shouldBe listOf(next)
+                }
+            }
+        }
+
         given("줄에 4명이 서 있고 자리 2개가 비었을 때") {
             val users = List(4) { fixture.createUser() }
             fixture.createPerformance(users[0])

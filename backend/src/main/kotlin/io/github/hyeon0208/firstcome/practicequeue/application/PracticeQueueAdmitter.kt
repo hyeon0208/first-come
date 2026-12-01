@@ -38,6 +38,8 @@ class PracticeQueueAdmission(
     fun admit(): List<Long> {
         val active = performanceWriteService.lockCreationAndCountActive()
         store.markGone(properties.silentAfter)
+        // 이미 연습 중인 사람의 차례는 거둔다. 지난 입장시키기가 차례를 준 뒤 실패해 되돌아갔어도(Redis 줄은 되돌아가지 않음) 여기서 정리된다.
+        performanceWriteService.practicingAmong(store.turnHolders()).forEach(store::remove)
         val free = (bookingProperties.maxActivePerformances - active - store.turnHolderCount()).toInt()
         val granted = store.grantTurns(free, properties.turnDuration)
         // 줄에 서는 것은 회차 만들기 잠금 밖에서도 일어나서(spec 6장 0번), 같은 사람이 다른 탭에서 연습을 시작했을 수 있다.
