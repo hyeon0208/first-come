@@ -24,6 +24,7 @@ load/results/*-raw/
 
 # 환경 값
 /.env
+/.env.prod
 
 # 작업 문서(spec, plan)
 intent/
