@@ -176,10 +176,12 @@ class BookingFlowApiTest : BaseControllerTest() {
                         jsonPath("$.reservationNo") { isNotEmpty() }
                     }
                 }
-                then("끝난 회차의 화면에서 온 요청은 410 SESSION_EXPIRED로 거절된다") {
+                then("끝난 회차의 화면에서 온 요청은 410 SESSION_EXPIRED로 거절되고, 브라우저가 그 응답을 저장하지 않는다") {
                     mockMvc.get("/api/v1/booking/state", dsl = run).andExpect {
                         status { isGone() }
                         jsonPath("$.code") { value("SESSION_EXPIRED") }
+                        // 주소가 회차마다 같아서, 저장되면 다음 회차의 같은 요청에 이 410이 돌아간다.
+                        header { string("Cache-Control", "no-store") }
                     }
                 }
                 then("다시 시작하면 새 회차가 만들어지고 좌석은 처음 상태다") {

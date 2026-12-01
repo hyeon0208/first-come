@@ -35,6 +35,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: 'same-origin',
+      // 브라우저 캐시를 읽지도 쓰지도 않는다. 회차 번호가 머리글이라 주소가 회차마다 같고, Chrome은 410을 오래 저장해
+      // 지난 회차의 "세션 만료"를 새 회차에 돌려줬다. 서버도 no-store를 보내지만, 이미 저장된 응답은 이것으로만 건너뛴다.
+      cache: 'no-store',
     })
   } catch {
     throw new NetworkError('서버에 닿지 못했습니다.')
