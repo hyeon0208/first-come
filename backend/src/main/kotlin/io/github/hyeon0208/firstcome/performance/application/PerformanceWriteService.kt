@@ -1,5 +1,7 @@
 package io.github.hyeon0208.firstcome.performance.application
 
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import io.github.hyeon0208.firstcome.performance.ParticipantNo
 import io.github.hyeon0208.firstcome.performance.PerformanceCreated
 import io.github.hyeon0208.firstcome.performance.PerformanceEnded
@@ -78,9 +80,28 @@ class PerformanceWriteService(
         if (!canCreate) return StartPracticeResult.Queued(practiceQueue.join(userId, request.showId, request.difficulty))
         val chosen = turn ?: request
         val created = createPerformance(userId, chosen, showReadService.getSeats(chosen.showId), now)
-        // 회차를 만든 뒤에 줄에서 뺀다. Redis 줄은 이 트랜잭션과 함께 되돌아가지 않으므로, 회차 만들기가 실패하면 차례가 남아 있어야 한다.
-        practiceQueue.remove(userId)
+        leaveQueueAfterCommit(userId)
         return StartPracticeResult.Created(created)
+    }
+
+    // 회차가 확정된 뒤에 줄에서 뺀다. Redis 줄은 이 트랜잭션과 함께 되돌아가지 않으므로, 회차가 확정되지 않으면 차례가 남아 있어야 한다.
+    // 빼기가 실패해도 회차는 그대로다. 남은 차례는 30초 뒤 놓침이 되고, 그동안 자리 하나로 세어 상한은 넘지 않는다.
+    private fun leaveQueueAfterCommit(userId: Long) {
+        val leave = {
+            runCatching { practiceQueue.remove(userId) }
+                .onFailure { logger.warn("회차를 만든 뒤 연습 시작 줄에서 빼지 못함 userId={}", userId, it) }
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            leave()
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() {
+                    leave()
+                }
+            },
+        )
     }
 
     // 회차 만들기 잠금을 잡고 진행 중 회차를 센다. 연습 시작 줄이 차례를 줄 때 쓴다(잠금은 트랜잭션이 끝날 때 풀린다).
