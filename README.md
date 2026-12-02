@@ -19,6 +19,30 @@ docker compose down -v
 docker compose up -d --build
 ```
 
+## 운영 백업(맥미니)
+
+운영 MySQL을 `backups/<날짜>.sql.gz`로 덤프한다. 14일 지난 파일은 지운다. `backups/`는 git과 Docker 빌드에서 제외된다.
+
+```bash
+scripts/backup-db.sh                # 지금 한 번 덤프
+ls -lh backups/                     # 파일이 생기고 크기가 0이 아닌지 확인
+```
+
+주 1회(일요일 새벽 4시) 돌리려면 `crontab -e`에 넣는다. 경로의 `<사용자명>`은 맥미니 사용자 이름이다.
+
+```
+0 4 * * 0 /Users/<사용자명>/first-come/scripts/backup-db.sh >> /Users/<사용자명>/first-come/backups/backup.log 2>&1
+```
+
+복원은 덤프를 풀어 mysql에 넣는다. 스키마가 이미 있으면 먼저 DB를 비운다.
+
+```bash
+gunzip < backups/2026-12-06.sql.gz | docker compose -p first-come-prod --env-file .env.prod \
+  -f docker-compose.yml -f docker-compose.prod.yml exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" firstcome'
+```
+
+맥미니 디스크가 고장 나면 이 폴더도 사라지므로, 가끔 iCloud나 외장 디스크로 복사해 둔다.
+
 ## 흐름
 
 닉네임 입력 → 공연 목록 → 상세(난이도 선택 → 연습 시작 → 10초 카운트다운 → 예매하기) → 대기열 → 좌석 선택 → 가격 선택 → 예매 정보 입력 → 결제 → 예매 완료 → 내 예매

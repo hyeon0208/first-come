@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 운영 MySQL을 덤프해 ~/first-come-backup/<날짜>.sql.gz로 저장하고, 14일 지난 백업을 지운다.
-# cron/launchd에서 매일 새벽에 부른다(docs 10단계). 실패하면 0이 아닌 값으로 끝나고 기존 백업은 건드리지 않는다.
+# 운영 MySQL을 덤프해 <저장소>/backups/<날짜>.sql.gz로 저장하고, 14일 지난 백업을 지운다.
+# 맥미니 cron에서 주 1회 새벽에 부른다(README의 "운영 백업"). 실패하면 0이 아닌 값으로 끝나고 기존 백업은 건드리지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-backup_dir="${BACKUP_DIR:-$HOME/first-come-backup}"
+backup_dir="${BACKUP_DIR:-$PWD/backups}"
 docker_bin="${DOCKER_BIN:-$(command -v docker || echo /usr/local/bin/docker)}"
 target="$backup_dir/$(date +%F).sql.gz"
 

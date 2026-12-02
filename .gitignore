@@ -30,3 +30,6 @@ load/results/*-raw/
 intent/
 frontend/themes/*/preview.html
 frontend/themes/*/sheet.html
+
+# 운영 DB 백업(사용자 데이터가 들어 있다. 올리지 않는다)
+/backups/
