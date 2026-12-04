@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-005 [fe] 대화상자 버튼을 기다리는 테스트 flaky 수정(버그, 스킬: pmx-run·fe-feat) -> feature: dialog-wait-flaky -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(fe): 대화상자 버튼을 역할 질의로 기다려 느린 환경에서 실패하던 테스트
+
 ## Completed
 
 - [x] T-001 [docs] 제품 정책 확정(기존 README·기획 문서에서 만든 초안) -> verify: 사람이 `product/PRODUCT.md` 승인 -> commit: feat: 제품 정책
