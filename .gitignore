@@ -33,3 +33,16 @@ frontend/themes/*/sheet.html
 
 # 운영 DB 백업(사용자 데이터가 들어 있다. 올리지 않는다)
 /backups/
+
+# pmaster:begin
+/node_modules/
+.pmaster/
+.claude/skills/*
+!.claude/skills/pmx-run/
+!.claude/skills/verify/
+!.claude/skills/pmx-correct/
+!.claude/skills/pmx-plan/
+!.claude/skills/be-feat/
+!.claude/skills/fe-feat/
+.claude/settings.local.json
+# pmaster:end

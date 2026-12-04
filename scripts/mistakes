@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Mistake log for self-correct (.pmaster/mistakes.jsonl in the main checkout). verify records failures itself.
+# Usage: scripts/mistakes add|note|due|resolve|list [options]  (scripts/mistakes with no arguments prints usage)
+exec node "$(cd "$(dirname "$0")" && pwd)/lib/mistakes.mjs" "$@"

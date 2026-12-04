@@ -1,0 +1,45 @@
+{
+  "adopt": true,
+  "name": "first-come-practice",
+  "docsLanguage": "ko",
+  "branchStrategy": "main",
+  "mainAutoCommit": false,
+  "autoPush": true,
+  "backend": "spring-boot",
+  "frontend": "react-vite",
+  "design": "none",
+  "infra": "none",
+  "autoApply": true,
+  "githubOwner": "hyeon0208",
+  "checks": [
+    {
+      "name": "gradle-test",
+      "cwd": ".",
+      "command": "./gradlew test --no-daemon",
+      "paths": [
+        "backend/",
+        "payment-mock/",
+        "gradle/",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "needs": [
+        "java",
+        "docker"
+      ]
+    },
+    {
+      "name": "frontend-check",
+      "cwd": "frontend",
+      "command": "npm run check",
+      "paths": [
+        "frontend/"
+      ],
+      "needs": [
+        "npm"
+      ]
+    }
+  ]
+}

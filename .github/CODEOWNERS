@@ -1,0 +1,13 @@
+# Protected paths need a person (agent-flow). Generated from CODEOWNERS in scripts/lib/guard.mjs; keep in step with PROTECTED.
+/.claude/ @hyeon0208
+/.githooks/ @hyeon0208
+/.github/ @hyeon0208
+/scripts/ @hyeon0208
+workflow.config.json @hyeon0208
+workflow.schema.json @hyeon0208
+**/acceptance.json @hyeon0208
+eslint.config.* @hyeon0208
+eslint.rules.* @hyeon0208
+eslint-rules.test.ts @hyeon0208
+eslint-fixtures/ @hyeon0208
+**/architecture/ @hyeon0208

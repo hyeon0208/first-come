@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Decides whether the work is done: VERIFIED (exit 0), NOT VERIFIED (1) or INCONCLUSIVE (2).
+# Usage: scripts/verify [--root <path>] [--all] [--feature <slug>] [--base <ref>]
+# Logic lives in scripts/lib/verify/. No packages beyond Node itself.
+exec node "$(dirname "$0")/lib/verify/main.mjs" "$@"

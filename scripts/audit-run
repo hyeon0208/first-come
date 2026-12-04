@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Cheat detection for the test diff. Usage: scripts/audit-run [root]
+here="$(cd "$(dirname "$0")" && pwd)"
+exec node "$here/lib/audit/audit.mjs" "$@"

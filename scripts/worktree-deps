@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Gives a clean git worktree the node_modules its checks need, so scripts/verify does not end INCONCLUSIVE there.
+# For each package with a package-lock.json: copy the main checkout's node_modules when the lockfile is identical,
+# otherwise run npm ci in the worktree. The copy is a copy-on-write clone (APFS cp -c, or --reflink), so it is fast and
+# uses no extra space. It is a real folder, not a symlink: Next.js (turbopack) rejects a node_modules symlinked from
+# outside the project.
+# Usage: scripts/worktree-deps <worktree>
+set -u
+WT="$(cd "${1:?usage: scripts/worktree-deps <worktree>}" && pwd)"
+common="$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)" || exit 2
+MAIN="$(dirname "$common")"
+status=0
+for lock in "$WT"/package-lock.json "$WT"/frontend/package-lock.json "$WT"/templates/*/*/package-lock.json "$WT"/examples/*/frontend/package-lock.json; do
+  [ -f "$lock" ] || continue
+  dir="$(dirname "$lock")"
+  rel="${dir#"$WT"}"; rel="${rel#/}"; rel="${rel:-.}"
+  if [ -e "$dir/node_modules" ]; then echo "worktree-deps: $rel has node_modules"; continue; fi
+  src="$MAIN/$rel/node_modules"
+  if [ "$MAIN" != "$WT" ] && [ -d "$src" ] && cmp -s "$lock" "$MAIN/$rel/package-lock.json"; then
+    if cp -cR "$src" "$dir/node_modules" 2>/dev/null || cp -R --reflink=auto "$src" "$dir/node_modules" 2>/dev/null || cp -R "$src" "$dir/node_modules"; then
+      echo "worktree-deps: $rel copied from the main checkout"
+    else
+      status=1
+    fi
+  else
+    echo "worktree-deps: $rel npm ci (lockfile differs from the main checkout or it has no node_modules)"
+    (cd "$dir" && npm ci --no-audit --no-fund --loglevel=error) || status=1
+  fi
+done
+exit $status
