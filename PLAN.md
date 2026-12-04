@@ -20,7 +20,11 @@ first-come-practice의 기술·플랫폼 결정을 적는다. 제품 정책은 `
 
 앱을 띄우는 명령. `verify`·`design-sync` 스킬은 이 절이 있으면 `scripts/dev-up` 대신 이 명령을 쓴다. 절 제목은 스킬이 찾으므로 영어로 둔다.
 
-- `docker compose up -d --build` (확인 필요: README·CLAUDE.md의 실제 절차로 고친다)
+- 띄우기: `scripts/check-compose.sh`. `docker compose up -d --build` 뒤 백엔드 헬스(`/actuator/health` UP)까지 기다리고 네 서비스(화면 :3000, 서버 :8080, 모의 결제 :8081, MySQL :3306)를 확인한다. `docker compose up --wait`만으로는 헬스를 기다리지 않아 바로 돌린 e2e가 502로 실패한다.
+- e2e: `npm --prefix frontend run e2e`(띄운 뒤). `e2e/practice-line.spec.ts`는 상한 1과 빈 DB가 필요해 따로 돌린다: `docker compose down -v && BOOKING_MAX_ACTIVE_PERFORMANCES=1 scripts/check-compose.sh` → `cd frontend && npx --no-install playwright test e2e/practice-line.spec.ts` → `scripts/check-compose.sh`(기본 상한 5로 되돌림).
+- 스키마(`V1__init.sql`)를 고친 뒤: `docker compose down -v` 후 다시 띄운다(Flyway 체크섬).
+- 멈추기: `docker compose down`(DB를 지우려면 `-v`).
+- 확인(2026-12-04): 위 순서로 compose 확인 통과, e2e 3개 중 practice-line 외 2개 통과, practice-line은 상한 1·빈 DB에서 통과.
 
 ## Differences from pmaster
 
