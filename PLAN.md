@@ -29,11 +29,12 @@ pmaster 기준과 다른 점. 고칠 항목은 사람이 고르고, 고친 것�
 - `CLAUDE.md`의 4줄이 `AGENTS.md`와 같다(연결 뒤 `@AGENTS.md`로 두 번 읽힘).
 - 테스트 수 비교에 들어가지 않는 테스트 파일 2개(예: `frontend/e2e/booking.spec.ts`).
 - 보호 경로가 되는 기존 파일 8개(agent가 고치지 못함): `.github/workflows/ci.yml`, `frontend/eslint.config.js`, `scripts/backup-db.sh`, `scripts/check-compose.sh`, `scripts/check-k8s-failover.sh`, `scripts/check-no-traces.sh`, `scripts/check-payment-timeout.sh`, `scripts/check-redis-down.sh`.
-- 아키텍처 테스트(`src/test/kotlin/**/architecture/`)가 없다.
+- 아키텍처 검사는 pmaster의 Konsist(`src/test/kotlin/**/architecture/`, 보호 경로) 대신 Spring Modulith `ModularityTest.kt`(모듈 경계·순환 의존)다. 이 파일은 보호 경로가 아니다(adopt 분석이 폴더 이름으로만 찾아 처음에 "없다"로 잘못 적었다, 2026-12-04 레퍼런스 작성 때 고침).
 - 프론트 eslint 경계 규칙(`eslint.rules.*`)이 없다.
 - API 계약 검사(`check:api`, OpenAPI → 프론트 타입)가 없다.
 - 루트 `.dockerignore`가 `node_modules`·`.claude`·`.pmaster`를 막지 않아, 루트를 build context로 쓰면 함께 보내진다.
-- 기존 코드에서 만든 레퍼런스와 pmaster 레퍼런스의 차이: 레퍼런스를 쓸 때 더한다.
+- 레퍼런스 차이(2026-12-04, `docs/reference-code/`): 백엔드는 계층 패키지 안에 `application/dto`를 두고, 읽기·쓰기 서비스를 나누며 외부 호출은 Facade가 트랜잭션 밖에서 묶는다. 엔티티 이름에 `Entity`를 붙인다. 테스트는 모두 실제 MySQL·Redis(Testcontainers)다(pmaster는 H2).
+- 레퍼런스 차이: 프론트 API 타입은 OpenAPI에서 생성하지 않고 `shared/api/types.ts`에 손으로 적는다(pmaster는 `openapi.json` → `schema.d.ts`, `check:api`). 백엔드 응답이 바뀌면 타입이 어긋나도 검사가 잡지 못한다.
 
 ## Workflow
 
