@@ -5,6 +5,7 @@
   "branchStrategy": "main",
   "mainAutoCommit": false,
   "autoPush": true,
+  "mainLanding": "pr",
   "design": "none",
   "docsLanguage": "ko",
   "selfCorrect": {

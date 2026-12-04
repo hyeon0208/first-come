@@ -9,7 +9,7 @@ Machines decide when work is done: `scripts/verify` (verdict), `scripts/audit-ru
 
 ## 0. Read the setup
 
-- `workflow.config.json`: `branchStrategy` (main | gitflow), `mainAutoCommit`, `autoPush`, `stack`, `design`, `maxIterations`, `maxSameFailure`, `selfCorrect`. Meanings: `docs/configuration.md`.
+- `workflow.config.json`: `branchStrategy` (main | gitflow), `mainAutoCommit`, `mainLanding` (local | pr), `autoPush`, `stack`, `design`, `maxIterations`, `maxSameFailure`, `selfCorrect`. Meanings: `docs/configuration.md`.
 - Task type: feature, bug or refactor. Take it from the request; if it is not clear, ask once.
 - Approval points (ask a person, record each one in progress.md, see 8):
 
@@ -19,13 +19,15 @@ Machines decide when work is done: `scripts/verify` (verdict), `scripts/audit-ru
   | plan of a large change | yes |
   | design (feature work only) | yes |
   | a hard-to-reverse decision: data model or migration, payments or auth, an outside API contract, a new library or cost | yes, each one, before you build on it |
-  | landing on main | when `mainAutoCommit` is false (`scripts/land --to-main`); with gitflow the PR merge |
+  | pushing the feature branch and opening its pull request | with `mainLanding: pr`, only when `autoPush` is false (then `scripts/land --open-pr` after approval); gitflow always pushes without asking |
+  | landing on main | with `mainLanding: pr` or gitflow: the PR merge, always; otherwise when `mainAutoCommit` is false (`scripts/land --to-main`) |
   | deploy, data deletion, outside messages | always (the guard blocks deploy commands) |
   | removing tests or changing/removing an approved acceptance item | always (verify fails until a person approves in review) |
 
 ## 1. Branch and task
 
 - Never work on `main` or `dev`. From the base (`main`, or `dev` with gitflow): `git switch -c feat/<task-number>-<name>`.
+- Branch from the base itself, never from another feature branch: a stacked pull request merged out of order drops the change above it. If a failure outside your task blocks your pull request's CI, fix it as a separate task on this same branch (see 7).
 - Move the task to `## In Progress` in `TASKS.md` with `-> feature: <slug>` and `-> commit: <message>`. While it is there the Stop hook runs verify before you can stop.
 
 ## 2. Procedure by type
@@ -73,7 +75,12 @@ Machines decide when work is done: `scripts/verify` (verdict), `scripts/audit-ru
 - `scripts/land` (it reruns verify and audit-run and refuses if either fails, or if anything is unstaged). With everything committed it needs no message and lands HEAD.
   - main, `mainAutoCommit: true`: main fast-forwards to your branch (pushed when `autoPush` is true).
   - main, `mainAutoCommit: false`: main is unchanged. Ask the person to approve; on approval run `scripts/land --to-main`.
+  - main, `mainLanding: pr`: with `autoPush` your branch is pushed and a PR to `main` is opened with the acceptance results; without it, ask the person to approve, then run `scripts/land --open-pr`. A person merges; `--to-main` is refused.
   - gitflow: your branch is pushed and a PR to `dev` is opened with the acceptance results. A person merges.
+- A pull request is done when its CI passes, not when it opens. Wait: `gh pr checks <url> --watch` (add `--required` when the repository has required checks). Right after the pull request opens, gh may say "no checks reported" and exit non-zero: wait a little and run it again; that is not a failure.
+  - Passed: ask the person to merge (that is the landing approval).
+  - Failed: read the failing log (`gh run view <run-id> --log-failed`) and find the cause before you change anything. Caused by this task: move it back to In Progress and repeat from 3, then land again (the same pull request updates). Outside this task (an existing flaky test, for example): propose a separate bug task to the person, with the cause you measured. On approval, move the current task to Completed, put the new one In Progress with its own `product/features/<bug-slug>/` and red commit on this same branch, and go from 2. Its criteria approval is one more approval.
+  - A check that failed and then passed on a rerun has not passed. Do not rerun jobs to get a green result.
 - Never run `git merge`, `gh pr merge`, a push to main/dev, or `--no-verify`. The guard blocks them; do not look for another way.
 
 ## When a person corrects you
@@ -84,5 +91,5 @@ Machines decide when work is done: `scripts/verify` (verdict), `scripts/audit-ru
 
 ## 8. Report
 
-- progress.md: one line per human approval, `- <date> approval: <what was approved>`, so the count can be checked (main with auto-commit off: intent + landing = 2; on: intent = 1; gitflow: intent + PR merge; one more for the design of a screen feature; one more for each hard-to-reverse decision).
+- progress.md: one line per human approval, `- <date> approval: <what was approved>`, so the count can be checked (`mainLanding: pr` or gitflow: intent + PR merge = 2, whatever `mainAutoCommit` says; otherwise main with auto-commit off: intent + landing = 2, on: intent = 1; one more for the design of a screen feature; one more for each hard-to-reverse decision; with `mainLanding: pr`, one more for the push and pull request when `autoPush` is false; one more for the criteria of each separate task a CI failure needed).
 - Final message: what changed and where, verify verdict and evidence path, judge verdict, how it landed (commit, main, or PR URL), what you could not check, remaining risks, and self-correct: what was resolved, and any patch waiting for `! git apply` with its command.

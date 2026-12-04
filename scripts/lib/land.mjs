@@ -3,8 +3,11 @@
 // - main strategy: mainAutoCommit=true fast-forwards main to the feature commit (and pushes main when autoPush is true);
 //   false leaves main alone and prints the command a person runs to approve: scripts/land --to-main, which runs
 //   verify and audit-run again on the branch head before main moves.
+// - main strategy with mainLanding "pr": main moves only when a person merges a pull request. With autoPush the feature
+//   branch is pushed and a pull request to main is opened right away; without it a person approves and the agent runs
+//   scripts/land --open-pr (fewer-interventions F1·F2).
 // - gitflow: pushes the feature branch and opens a pull request to dev with the acceptance results. Never merges.
-// Usage: scripts/land [--root <path>] [--message <msg>] [--to-main]
+// Usage: scripts/land [--root <path>] [--message <msg>] [--to-main | --open-pr]
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
@@ -68,25 +71,51 @@ function prBody(result, audit, evidence, landed) {
   ].join("\n");
 }
 
+// Untracked files block land. Hiding local-only output is a one-time step for a person: the guard keeps the agent out of
+// .git/info/ so it cannot hide files from the checks (fewer-interventions F6). Paths come from git with -z (no quoting or
+// escapes); --untracked-files=normal names a wholly untracked folder once and a new file in a tracked folder exactly, so
+// a tracked folder is never hidden. Patterns are anchored at the top (/) and shell-quoted.
+const shq = (s) => `'${s.replace(/'/g, "'\\''")}'`;
+export function untrackedPaths(root) {
+  const r = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--", "."], { cwd: root, encoding: "utf8" });
+  return (r.stdout ?? "").split("\0").filter((e) => e.startsWith("?? ")).map((e) => e.slice(3)).sort();
+}
+// absolute: false gives the path relative to root (pmx-init --adopt keeps its preview free of absolute paths).
+export function excludeHint(root, paths = untrackedPaths(root), { absolute = true } = {}) {
+  if (!paths.length) return [];
+  const file = git(root, "rev-parse", ...(absolute ? ["--path-format=absolute"] : []), "--git-path", "info/exclude").out;
+  return ["If these are local-only files that should never be committed, a person runs once:", `  ! printf '%s\\n' ${paths.map((p) => shq(`/${p}`)).join(" ")} >> ${shq(file)}`];
+}
+
 export function land(argv, env = process.env) {
-  const { values } = parseArgs({ args: argv, options: { root: { type: "string" }, message: { type: "string" }, "to-main": { type: "boolean" } } });
+  const { values } = parseArgs({ args: argv, options: { root: { type: "string" }, message: { type: "string" }, "to-main": { type: "boolean" }, "open-pr": { type: "boolean" } } });
   const root = path.resolve(values.root ?? ".");
   const cfg = readConfig(root);
   const strategy = cfg.branchStrategy ?? "main";
   const out = [];
   const say = (s) => out.push(s);
 
+  const byPr = strategy === "main" && cfg.mainLanding === "pr";
   const branch = git(root, "rev-parse", "--abbrev-ref", "HEAD").out;
-  if (values["to-main"]) {
-    // A person approved main: check the branch head again (commits may have been added since it landed), then fast-forward.
-    if (strategy !== "main") return { code: 2, out: ["land: --to-main is only for the main strategy; gitflow lands through a pull request."] };
-    if (PROTECTED_BRANCHES.has(branch)) return { code: 2, out: ["land: run --to-main from the feature branch."] };
+  if (values["to-main"] || values["open-pr"]) {
+    // A person approved main (--to-main) or the push and pull request (--open-pr): check the branch head again
+    // (commits may have been added since it landed), then act.
+    const flag = values["to-main"] ? "--to-main" : "--open-pr";
+    if (strategy !== "main") return { code: 2, out: [`land: ${flag} is only for the main strategy; gitflow lands through a pull request.`] };
+    if (values["to-main"] && byPr) return { code: 2, out: ["land: mainLanding is \"pr\": main moves by merging the pull request, which a person does. Nothing changed."] };
+    if (values["open-pr"] && !byPr) return { code: 2, out: ["land: --open-pr needs mainLanding \"pr\" in workflow.config.json. Nothing changed."] };
+    if (PROTECTED_BRANCHES.has(branch)) return { code: 2, out: [`land: run ${flag} from the feature branch.`] };
     const dirty = git(root, "status", "--porcelain", "--untracked-files=all", "--", ".").out;
-    if (dirty) return { code: 2, out: ["land: --to-main needs a clean working tree, so the checks see exactly what main gets. Commit or remove:", ...dirty.split("\n").map((l) => `  ${l}`)] };
-    if (!gates(root, env, say).ok) {
+    if (dirty) {
+      const lines = dirty.split("\n");
+      return { code: 2, out: [`land: ${flag} needs a clean working tree, so the checks see exactly what main gets. Commit or remove:`, ...lines.map((l) => `  ${l}`), ...excludeHint(root)] };
+    }
+    const g = gates(root, env, say);
+    if (!g.ok) {
       say("land: main is unchanged.");
       return { code: 1, out };
     }
+    if (values["open-pr"]) return openPr(root, branch, "main", null, g, env, say) ? { code: 0, out } : { code: 1, out };
     return toMain(root, branch, cfg, say) ? { code: 0, out } : { code: 1, out };
   }
   if (PROTECTED_BRANCHES.has(branch) || branch === "HEAD") {
@@ -96,7 +125,7 @@ export function land(argv, env = process.env) {
   const status = git(root, "status", "--porcelain", "--untracked-files=all", "--", ".").out.split("\n").filter(Boolean);
   const loose = status.filter((l) => !/^[MADRC] /.test(l));
   if (loose.length) {
-    return { code: 2, out: ["land: stage every change you mean to commit (git add <files>) and remove the rest. Not staged:", ...loose.map((l) => `  ${l}`)] };
+    return { code: 2, out: ["land: stage every change you mean to commit (git add <files>) and remove the rest. Not staged:", ...loose.map((l) => `  ${l}`), ...excludeHint(root)] };
   }
   // Nothing staged (pmx-run committed the feature and any correction itself): no message is needed to land HEAD.
   const message = status.length ? commitMessage(root, values.message) : null;
@@ -107,8 +136,6 @@ export function land(argv, env = process.env) {
     say("land: nothing was committed.");
     return { code: 1, out };
   }
-  const { result, audit, evidence } = g;
-
   if (status.length) {
     const c = git(root, "commit", "-q", "-m", message);
     if (!c.ok) {
@@ -118,30 +145,38 @@ export function land(argv, env = process.env) {
     say(`land: committed on ${branch}: ${message}`);
   } else say(`land: nothing to commit on ${branch}; landing its last commit.`);
 
-  if (strategy === "gitflow") {
-    const push = git(root, "push", "-u", "origin", branch);
-    if (!push.ok) {
-      say(`land: push failed: ${push.err}`);
-      return { code: 1, out };
-    }
-    say(`land: pushed ${branch}`);
-    const existing = run("gh", ["pr", "view", branch, "--json", "url", "-q", ".url"], root, env);
-    if (existing.ok && existing.out) {
-      say(`land: pull request already open: ${existing.out}`);
-      return { code: 0, out };
-    }
-    const pr = run("gh", ["pr", "create", "--base", "dev", "--head", branch, "--title", message ?? git(root, "log", "-1", "--format=%s").out.trim(), "--body", prBody(result, audit.out, evidence, git(root, "rev-parse", "HEAD").out.trim())], root, env);
-    if (!pr.ok) {
-      say(`land: gh pr create failed: ${pr.err}`);
-      return { code: 1, out };
-    }
-    say(`land: pull request to dev: ${pr.out}. Merging is left to a person.`);
+  if (strategy === "gitflow") return openPr(root, branch, "dev", message, g, env, say) ? { code: 0, out } : { code: 1, out };
+  if (byPr) {
+    if (cfg.autoPush === true) return openPr(root, branch, "main", message, g, env, say) ? { code: 0, out } : { code: 1, out };
+    say(`land: main lands through a pull request. To approve the push and the pull request, a person says so and the agent runs: scripts/land --open-pr (from ${branch}).`);
     return { code: 0, out };
   }
 
   if (cfg.mainAutoCommit === true) return toMain(root, branch, cfg, say) ? { code: 0, out } : { code: 1, out };
   say(`land: main is unchanged (mainAutoCommit is false). To approve, a person runs: scripts/land --to-main (from ${branch}).`);
   return { code: 0, out };
+}
+
+// Push the feature branch and open a pull request to base with the results. Never merges.
+function openPr(root, branch, base, message, { result, audit, evidence }, env, say) {
+  const push = git(root, "push", "-u", "origin", branch);
+  if (!push.ok) {
+    say(`land: push failed: ${push.err}`);
+    return false;
+  }
+  say(`land: pushed ${branch}`);
+  const existing = run("gh", ["pr", "view", branch, "--json", "url,state", "-q", "select(.state == \"OPEN\") | .url"], root, env);
+  if (existing.ok && existing.out) {
+    say(`land: pull request already open: ${existing.out}`);
+    return true;
+  }
+  const pr = run("gh", ["pr", "create", "--base", base, "--head", branch, "--title", message ?? git(root, "log", "-1", "--format=%s").out.trim(), "--body", prBody(result, audit.out, evidence, git(root, "rev-parse", "HEAD").out.trim())], root, env);
+  if (!pr.ok) {
+    say(`land: gh pr create failed: ${pr.err}`);
+    return false;
+  }
+  say(`land: pull request to ${base}: ${pr.out}. Merging is left to a person.`);
+  return true;
 }
 
 // verify must be VERIFIED and audit-run must pass, in that order.
