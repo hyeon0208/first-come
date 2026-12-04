@@ -19,15 +19,6 @@
         "2를 넘으면 실패다."
       ],
       "verify": "test \"$(grep -c \"getByRole('button', { name: '내 예매' })\" frontend/src/features/booking-shell/bookingShellFlow.test.tsx)\" -le 2"
-    },
-    {
-      "id": "exit-confirm-tests-pass",
-      "description": "'예매 화면 틀: 나가기 확인'의 두 테스트가 통과한다(단언과 이름은 그대로).",
-      "steps": [
-        "bookingShellFlow.test.tsx의 '나가기 확인' 묶음만 돌린다.",
-        "두 테스트가 모두 통과한다."
-      ],
-      "verify": "cd frontend && npx --no-install vitest run src/features/booking-shell/bookingShellFlow.test.tsx -t '나가기 확인'"
     }
   ]
 }

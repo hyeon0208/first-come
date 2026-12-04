@@ -76,12 +76,13 @@ describe('예매 화면 틀: 나가기 확인', () => {
     const router = renderAt(`/practice/${RUN_ID}/pay`)
     await screen.findByRole('heading', { name: '티켓 결제' })
 
-    await user.click(screen.getByRole('button', { name: '내 예매' }))
+    // '내 예매' 버튼은 한 번만 찾고, 대화상자 안 버튼은 대화상자 안에서 찾는다. 화면 전체 역할 질의 한 번이 약 145ms라 되풀이하면 느린 CI에서 한도에 가까워진다.
+    const myBookings = screen.getByRole('button', { name: '내 예매' })
+    await user.click(myBookings)
     expect(await screen.findByText('예매를 종료할까요?')).toBeInTheDocument()
     const abandon = vi.spyOn(api, 'abandonCurrentPerformance')
-    await user.click(screen.getByRole('button', { name: '아니요' }))
+    await user.click(within(await findOpenDialog()).getByRole('button', { name: '아니요' }))
 
-    const myBookings = screen.getByRole('button', { name: '내 예매' })
     await waitFor(() => expect(myBookings).toBeEnabled())
     expect(router.state.location.pathname).toBe(`/practice/${RUN_ID}/pay`)
     expect(abandon).not.toHaveBeenCalled()
@@ -94,7 +95,7 @@ describe('예매 화면 틀: 나가기 확인', () => {
     await screen.findByRole('heading', { name: '티켓 결제' })
 
     await user.click(screen.getByRole('button', { name: '내 예매' }))
-    await user.click(await screen.findByRole('button', { name: '예매 종료하기' }))
+    await user.click(within(await findOpenDialog()).getByRole('button', { name: '예매 종료하기' }))
 
     expect(await screen.findByText('내 예매 화면')).toBeInTheDocument()
     expect(abandon).toHaveBeenCalledOnce()
