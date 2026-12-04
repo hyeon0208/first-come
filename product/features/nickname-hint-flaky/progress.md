@@ -5,3 +5,6 @@
 - 2026-12-04 테스트가 낭독 영역(aria-live)에 문구가 나간 뒤 입력칸 설명으로 안내 문구를 확인 → INCONCLUSIVE(flaky) → VERIFIED (human interventions: 1, 수용 기준 승인)
 - 2026-12-04 judge: VERIFIED (ac36211, base main, verify 6 checks pass, audit-run PASS 0 findings)
 - 2026-12-04 self-correct: nothing due
+- 2026-12-04 human intervention: graphify-out/을 사람이 .git/info/exclude에 넣음(계획 밖. 원인: 추적 안 된 graphify-out/ 때문에 land가 깨끗한 트리를 요구하는데, agent의 exclude 쓰기는 guard가 보호 경로로 막음)
+- 2026-12-04 land: verify VERIFIED, audit-run PASS(0), main 그대로(mainAutoCommit false)
+- 2026-12-04 approval: push·PR 열기(main 반영 단계에 딸림. main merge는 사람이 함)
