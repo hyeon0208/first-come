@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-007 [fe] '내 예매' 나가기 확인 테스트가 느린 CI에서 5초 한도에 가까운 문제(버그, 스킬: pmx-run·fe-feat) -> feature: my-bookings-test-timeout -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(fe): '내 예매' 나가기 확인 테스트가 화면 전체 역할 질의를 되풀이해 느린 CI에서 한도에 가깝던 문제
+
 ## Completed
 
 - [x] T-001 [docs] 제품 정책 확정(기존 README·기획 문서에서 만든 초안) -> verify: 사람이 `product/PRODUCT.md` 승인 -> commit: feat: 제품 정책

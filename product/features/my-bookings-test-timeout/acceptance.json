@@ -1,0 +1,33 @@
+{
+  "feature": "my-bookings-test-timeout",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "dialog-buttons-within-dialog",
+      "description": "재현(구조): bookingShellFlow.test.tsx에서 대화상자 안 버튼('아니요', '예매 종료하기')을 화면 전체 역할 질의(screen.getByRole·screen.findByRole)로 찾는 곳이 없다. 화면 전체 질의 한 번이 약 145ms라 느린 CI에서 한도에 가까워지던 원인이다.",
+      "steps": [
+        "bookingShellFlow.test.tsx에서 screen.getByRole 또는 screen.findByRole로 '아니요'나 '예매 종료하기' 버튼을 찾는 줄을 찾는다.",
+        "하나라도 있으면 실패다."
+      ],
+      "verify": "! grep -nE \"screen\\.(get|find)ByRole\\('button', \\{ name: '(아니요|예매 종료하기)' \\}\\)\" frontend/src/features/booking-shell/bookingShellFlow.test.tsx"
+    },
+    {
+      "id": "my-bookings-button-found-once",
+      "description": "'내 예매' 버튼은 테스트마다 한 번만 찾는다. 파일 전체에서 화면 전체로 '내 예매' 버튼을 찾는 줄이 2개(나가기 확인 테스트 2개) 이하다.",
+      "steps": [
+        "bookingShellFlow.test.tsx에서 getByRole('button', { name: '내 예매' }) 줄 수를 센다.",
+        "2를 넘으면 실패다."
+      ],
+      "verify": "test \"$(grep -c \"getByRole('button', { name: '내 예매' })\" frontend/src/features/booking-shell/bookingShellFlow.test.tsx)\" -le 2"
+    },
+    {
+      "id": "exit-confirm-tests-pass",
+      "description": "'예매 화면 틀: 나가기 확인'의 두 테스트가 통과한다(단언과 이름은 그대로).",
+      "steps": [
+        "bookingShellFlow.test.tsx의 '나가기 확인' 묶음만 돌린다.",
+        "두 테스트가 모두 통과한다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run src/features/booking-shell/bookingShellFlow.test.tsx -t '나가기 확인'"
+    }
+  ]
+}
