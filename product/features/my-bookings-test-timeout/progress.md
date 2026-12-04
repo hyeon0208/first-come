@@ -9,3 +9,4 @@
 - 2026-12-05 같은 구현, 기준 2개 → VERIFIED (4 checks, 9 acceptance items, 2 red checks, tests 325 → 325, evidence .pmaster/evidence/my-bookings-test-timeout/20261204-165316)
 - 2026-12-05 judge: VERIFIED (5e28537, base main 3c7cea5, verify 6 checks pass, tests 325 → 325, audit-run PASS 0, 새 문맥 subagent가 judge.md 절차로 실행)
 - 2026-12-05 self-correct: skipped (pmx-correct not installed). pmx-plan 규칙 한 줄 패치는 사람 적용 대기(보호 경로)
+- 2026-12-05 approval: main 반영(사용자 PR #10 merge, 28f0aba)
