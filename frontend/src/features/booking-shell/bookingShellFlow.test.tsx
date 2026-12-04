@@ -81,7 +81,8 @@ describe('예매 화면 틀: 나가기 확인', () => {
     const abandon = vi.spyOn(api, 'abandonCurrentPerformance')
     await user.click(screen.getByRole('button', { name: '아니요' }))
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '내 예매' })).toBeEnabled())
+    const myBookings = screen.getByRole('button', { name: '내 예매' })
+    await waitFor(() => expect(myBookings).toBeEnabled())
     expect(router.state.location.pathname).toBe(`/practice/${RUN_ID}/pay`)
     expect(abandon).not.toHaveBeenCalled()
   })
@@ -190,20 +191,22 @@ describe('결제 화면: 멱등 키', () => {
     renderAt(`/practice/${RUN_ID}/pay`)
     await screen.findByRole('heading', { name: '티켓 결제' })
     await user.click(await screen.findByRole('radio', { name: '카드' }))
+    // 이 화면은 역할 질의 한 번이 무겁다(로컬 100~250ms). 결제 버튼은 한 번만 찾아 같은 요소로 누르고 기다린다.
+    const pay = screen.getByRole('button', { name: /^총 [\d,]+원 결제하기$/ })
 
-    await payOnce(user)
+    await user.click(pay)
     await waitFor(() => expect(reserve).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.getByRole('button', { name: /결제하기$/ })).not.toHaveAttribute('aria-disabled', 'true'))
-    await payOnce(user)
+    await waitFor(() => expect(pay).not.toHaveAttribute('aria-disabled', 'true'))
+    await user.click(pay)
     await waitFor(() => expect(reserve).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByRole('button', { name: /결제하기$/ })).not.toHaveAttribute('aria-disabled', 'true'))
-    await payOnce(user)
+    await waitFor(() => expect(pay).not.toHaveAttribute('aria-disabled', 'true'))
+    await user.click(pay)
     await waitFor(() => expect(reserve).toHaveBeenCalledTimes(3))
 
     const keys = reserve.mock.calls.map(([, key]) => key)
     expect(keys[1]).toBe(keys[0])
     expect(keys[2]).not.toBe(keys[1])
-  })
+  }, 15_000) // 결제를 세 번 도는 무거운 화면이다. CI verify는 Gradle과 함께 돌아 로컬보다 4배쯤 느려 기본 5초가 빠듯하다.
 
   it('결제가 실패로 보여도 서버에 확정된 예매가 있으면 완료 화면으로 간다', async () => {
     const user = userEvent.setup()

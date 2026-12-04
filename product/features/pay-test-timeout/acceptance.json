@@ -1,0 +1,23 @@
+{
+  "feature": "pay-test-timeout",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "no-role-query-polling",
+      "description": "재현(구조): bookingShellFlow.test.tsx에 waitFor 안에서 getByRole을 되풀이하는 곳이 없다. 무거운 역할 질의를 반복해 느린 CI에서 5초를 넘기던 원인이다.",
+      "steps": [
+        "bookingShellFlow.test.tsx에서 'waitFor(() => expect(screen.getByRole' 줄을 찾는다.",
+        "하나라도 있으면 실패다."
+      ],
+      "verify": "! grep -n 'waitFor(() => expect(screen.getByRole' frontend/src/features/booking-shell/bookingShellFlow.test.tsx"
+    },
+    {
+      "id": "idempotency-test-explicit-timeout",
+      "description": "결제를 세 번 도는 멱등 키 테스트는 시간 한도 15초를 명시한다(느린 CI 여유).",
+      "steps": [
+        "멱등 키 테스트의 it(...) 끝에 15_000 한도가 있는지 본다."
+      ],
+      "verify": "awk '/같은 키를, 서버가 거절한 뒤/{f=1} f&&/^  }, 15_000\\)/{ok=1; exit} f&&/^  it\\(/&&!/같은 키를/{exit} END{exit !ok}' frontend/src/features/booking-shell/bookingShellFlow.test.tsx"
+    }
+  ]
+}

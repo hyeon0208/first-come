@@ -13,3 +13,4 @@
 - [x] T-003 [docs] `PLAN.md` "Differences from pmaster"에서 고칠 항목 고르기 -> verify: 사람이 고른 항목을 `PLAN.md`에 표시 -> commit: 고른 항목마다 별도 커밋
 - [x] T-004 [fe] 닉네임 안내 문구 테스트 flaky 수정(버그, 스킬: pmx-run·fe-feat) -> feature: nickname-hint-flaky -> verify: `scripts/verify` VERIFIED, judge VERIFIED -> commit: fix(fe): 닉네임 안내 문구 테스트가 낭독 영역 문구와 겹쳐 실패하던 문제
 - [x] T-005 [fe] 대화상자 버튼을 기다리는 테스트 flaky 수정(버그, 스킬: pmx-run·fe-feat) -> feature: dialog-wait-flaky -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(fe): 대화상자 버튼을 역할 질의로 기다려 느린 환경에서 실패하던 테스트
+- [x] T-006 [fe] 결제 멱등 키 테스트가 느린 CI에서 5초를 넘기는 문제(버그, 스킬: pmx-run·fe-feat) -> feature: pay-test-timeout -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(fe): 결제 멱등 키 테스트가 역할 질의를 되풀이해 느린 CI에서 시간 초과되던 문제
