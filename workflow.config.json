@@ -1,0 +1,50 @@
+{
+  "$schema": "./workflow.schema.json",
+  "maxIterations": 3,
+  "maxSameFailure": 3,
+  "branchStrategy": "main",
+  "mainAutoCommit": false,
+  "autoPush": true,
+  "design": "none",
+  "docsLanguage": "ko",
+  "selfCorrect": {
+    "threshold": 2,
+    "userThreshold": 1,
+    "autoApply": true
+  },
+  "checks": [
+    {
+      "name": "gradle-test",
+      "cwd": ".",
+      "command": "./gradlew test --no-daemon",
+      "paths": [
+        "backend/",
+        "payment-mock/",
+        "gradle/",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "gradlew",
+        "gradlew.bat"
+      ],
+      "needs": [
+        "java",
+        "docker"
+      ]
+    },
+    {
+      "name": "frontend-check",
+      "cwd": "frontend",
+      "command": "npm run check",
+      "paths": [
+        "frontend/"
+      ],
+      "needs": [
+        "npm"
+      ]
+    }
+  ],
+  "stack": {
+    "backend": "spring-boot",
+    "frontend": "react-vite"
+  }
+}

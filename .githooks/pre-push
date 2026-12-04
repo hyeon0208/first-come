@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Second layer (agent-flow): refuses pushes to main or dev, including deletes, unless workflow.config.json allows main
+# (main strategy + autoPush). Also blocks pushes whose new commits contain secrets. CI runs the secret scan again for
+# pushes made with --no-verify, and branch protection refuses direct pushes on GitHub.
+root="$(git rev-parse --show-toplevel)"
+zero=0000000000000000000000000000000000000000
+while read -r _ local_sha remote_ref remote_sha; do
+  branch="${remote_ref#refs/heads/}"
+  if [ "$branch" = main ] || [ "$branch" = dev ]; then
+    allowed=no
+    if [ "$local_sha" != "$zero" ] && ROOT="$root" BRANCH="$branch" node --input-type=module -e '
+      const { pushAllowed, readConfig } = await import(`file://${process.env.ROOT}/scripts/lib/guard.mjs`);
+      process.exit(pushAllowed(process.env.BRANCH, readConfig(process.env.ROOT)) ? 0 : 1);
+    ' 2>/dev/null; then allowed=yes; fi
+    if [ "$allowed" != yes ]; then
+      echo "pre-push: push to $branch is blocked (direct pushes and deletes of main/dev go through a pull request; workflow.config.json controls this)." >&2
+      exit 1
+    fi
+  fi
+  [ "$local_sha" = "$zero" ] && continue
+  # New branch, or the remote moved to a commit we do not have (force-push): scan what no remote has yet.
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then range="$local_sha --not --remotes"; else range="$remote_sha..$local_sha"; fi
+  "$root/scripts/check-secrets" range "$range" || exit 1
+done

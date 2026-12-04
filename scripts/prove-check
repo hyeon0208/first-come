@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Proves a self-correct check: passes on the base, the repro passes alone, and check + repro fails (self-correct SC11).
+# Usage: scripts/prove-check --check <patch> --repro <patch> --run "<command>" [--root <path>] [--base <commit>] [--out <dir>]
+exec node "$(cd "$(dirname "$0")" && pwd)/lib/prove-check.mjs" "$@"

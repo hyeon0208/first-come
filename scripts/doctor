@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Checks the tools pmaster needs. Exits 1 if a required tool is missing or too old.
+# Supported: macOS, Linux.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Minimum major versions come from the project files so they never drift.
+NODE_MIN="$(tr -dc '0-9' < "$ROOT/frontend/.nvmrc" 2>/dev/null)"
+JAVA_MIN="$(sed -n 's/^val jvmVersion = \([0-9][0-9]*\).*/\1/p' "$ROOT/backend/build.gradle.kts" 2>/dev/null)"
+
+# name | version command | minimum major (empty = any) | install hint | required/optional
+TOOLS=(
+  "git|git --version||https://git-scm.com/downloads (macOS: brew install git)|required"
+  "claude|claude --version||https://docs.claude.com/en/docs/claude-code/setup|required"
+  "node|node --version|$NODE_MIN|https://nodejs.org (or: nvm install $NODE_MIN)|required"
+  "java|java -version|$JAVA_MIN|JDK $JAVA_MIN: https://adoptium.net (macOS: brew install openjdk@$JAVA_MIN)|required"
+  "docker|docker --version||https://docs.docker.com/get-docker/|required"
+  "gh|gh --version||https://cli.github.com (macOS: brew install gh)|required"
+  "gitleaks|gitleaks version||https://github.com/gitleaks/gitleaks#installing (macOS: brew install gitleaks)|required"
+  "playwright|npx --no-install playwright --version||cd frontend && npm i -D @playwright/test && npx playwright install|optional"
+)
+
+failed=0
+for row in "${TOOLS[@]}"; do
+  IFS='|' read -r name cmd min hint level <<< "$row"
+  bin="${cmd%% *}"
+  if ! command -v "$bin" > /dev/null 2>&1; then out=""; else out="$(cd "$ROOT/frontend" 2>/dev/null; $cmd 2>&1 | head -1)" || out=""; fi
+  version="$(printf '%s' "$out" | grep -Eo '[0-9]+(\.[0-9]+)+' | head -1)"
+  if [ -z "$version" ]; then
+    echo "missing $name ($level): $hint"
+    [ "$level" = required ] && failed=1
+  elif [ -n "$min" ] && [ "${version%%.*}" -lt "$min" ]; then
+    echo "old $name $version < $min ($level): $hint"
+    [ "$level" = required ] && failed=1
+  else
+    echo "ok $name $version"
+  fi
+done
+# The verify skill takes screenshots with Playwright, which needs its browser downloaded separately.
+pw_exe="$(cd "$ROOT/frontend" 2>/dev/null && node -e "process.stdout.write(require('@playwright/test').chromium.executablePath())" 2>/dev/null)"
+if [ -n "$pw_exe" ] && [ -x "$pw_exe" ]; then
+  echo "ok playwright chromium"
+else
+  echo "missing playwright chromium (optional): cd frontend && npx playwright install chromium"
+fi
+# Secret scanning runs from git hooks in .githooks/, which git only uses when core.hooksPath points there.
+if [ "$(git -C "$ROOT" config core.hooksPath 2>/dev/null)" = ".githooks" ]; then
+  echo "ok git hooks .githooks"
+else
+  echo "missing git hooks (required): run git config core.hooksPath .githooks"
+  failed=1
+fi
+exit "$failed"

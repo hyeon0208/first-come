@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Starts Postgres in Docker and the backend (local profile) for manual and skill-driven checks.
+# Usage: scripts/dev-up [--root <path>] [--down] [--db-name]
+# Database name: the last path part of DATABASE_URL in <root>/.env.example (default app).
+# Ports: PGPORT (default 5432), APP_PORT (default 8080); a linked git worktree picks free ports from its path hash.
+# Logs, pid and chosen ports: <root>/.pmaster/state/dev-up/.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DOWN=0
+PRINT_DB=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$(cd "${2:?--root needs a path}" && pwd)"; shift 2 ;;
+    --down) DOWN=1; shift ;;
+    --db-name) PRINT_DB=1; shift ;;
+    *) echo "usage: scripts/dev-up [--root <path>] [--down] [--db-name]" >&2; exit 2 ;;
+  esac
+done
+DB="$(sed -n 's|^DATABASE_URL=.*/\([A-Za-z0-9_]*\)$|\1|p' "$ROOT/.env.example" 2> /dev/null | head -n 1)"
+DB="${DB:-app}"
+if [ "$PRINT_DB" -eq 1 ]; then echo "$DB"; exit 0; fi
+STATE="$ROOT/.pmaster/state/dev-up"
+IMAGE="postgres:18-alpine"
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2> /dev/null; }
+
+# A linked git worktree (agent-flow parallel runs) gets its own container name and ports, so two worktrees can run
+# dev-up at the same time. The main checkout keeps 5432/8080. The ports used are saved so --down stops the same app.
+SUFFIX="${PMX_NAME_SUFFIX:-}"
+if [ -z "$SUFFIX" ] && [ "$(git -C "$ROOT" rev-parse --path-format=absolute --git-dir 2>/dev/null)" != "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ]; then
+  SUFFIX="$(printf '%s' "$(cd "$ROOT" && pwd -P)" | shasum | cut -c1-8)"
+fi
+if [ -f "$STATE/ports" ]; then . "$STATE/ports"; fi
+if [ -n "$SUFFIX" ] && [ "$DOWN" -eq 0 ]; then
+  pick() { local p=$1; while port_busy "$p"; do p=$((p + 1)); done; echo "$p"; }
+  start=$((20000 + 16#$SUFFIX % 20000))
+  PGPORT="${PGPORT:-${SAVED_PGPORT:-$(pick "$start")}}"
+  APP_PORT="${APP_PORT:-${SAVED_APP_PORT:-$(pick $((PGPORT + 1)))}}"
+fi
+PGPORT="${PGPORT:-${SAVED_PGPORT:-5432}}"
+APP_PORT="${APP_PORT:-${SAVED_APP_PORT:-8080}}"
+NAME="pmx-$(basename "$ROOT")${SUFFIX:+-$SUFFIX}-pg"
+
+stop_app() {
+  if [ -f "$STATE/app.pid" ]; then
+    kill "$(cat "$STATE/app.pid")" 2>/dev/null
+    rm -f "$STATE/app.pid"
+  fi
+  # Gradle runs the app in a child JVM that can outlive the wrapper; stop whatever still listens on the app port.
+  pids="$(lsof -ti "tcp:$APP_PORT" -sTCP:LISTEN 2>/dev/null)"
+  [ -n "$pids" ] && kill $pids 2>/dev/null
+  return 0
+}
+
+if [ "$DOWN" -eq 1 ]; then
+  stop_app
+  docker rm -f "$NAME" > /dev/null 2>&1
+  rm -f "$STATE/ports"
+  echo "dev-up: stopped app and $NAME"
+  exit 0
+fi
+
+if ! docker info > /dev/null 2>&1; then
+  echo "dev-up: Docker is not running. Start Docker, or run scripts/doctor." >&2
+  exit 1
+fi
+if ! docker ps --format '{{.Names}}' | grep -qx "$NAME" && port_busy "$PGPORT"; then
+  echo "dev-up: port $PGPORT is in use. Stop that service or run with PGPORT=<free port>." >&2
+  exit 1
+fi
+if port_busy "$APP_PORT"; then
+  echo "dev-up: port $APP_PORT is in use. Run scripts/dev-up --down, stop that process, or set APP_PORT." >&2
+  exit 1
+fi
+
+mkdir -p "$STATE"
+printf 'SAVED_PGPORT=%s\nSAVED_APP_PORT=%s\n' "$PGPORT" "$APP_PORT" > "$STATE/ports"
+if ! docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
+  docker rm -f "$NAME" > /dev/null 2>&1
+  docker run -d --name "$NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB" -p "$PGPORT:5432" "$IMAGE" > /dev/null || exit 1
+fi
+for _ in $(seq 1 60); do
+  docker exec "$NAME" pg_isready -U postgres -d "$DB" > /dev/null 2>&1 && break
+  sleep 1
+done
+docker exec "$NAME" pg_isready -U postgres -d "$DB" > /dev/null 2>&1 || { echo "dev-up: Postgres did not become ready." >&2; exit 1; }
+
+(cd "$ROOT/backend" && DATABASE_URL="jdbc:postgresql://localhost:$PGPORT/$DB" \
+  nohup ./gradlew bootRun --no-daemon --args="--server.port=$APP_PORT" > "$STATE/app.log" 2>&1 & echo $! > "$STATE/app.pid")
+for _ in $(seq 1 180); do
+  if curl -fsS "http://localhost:$APP_PORT/api/v1/health" > /dev/null 2>&1; then
+    echo "dev-up: app http://localhost:$APP_PORT (log $STATE/app.log), Postgres $NAME on $PGPORT"
+    exit 0
+  fi
+  if ! kill -0 "$(cat "$STATE/app.pid")" 2>/dev/null; then break; fi
+  sleep 1
+done
+echo "dev-up: the app did not answer /api/v1/health. Last log lines:" >&2
+tail -20 "$STATE/app.log" >&2
+stop_app
+exit 1

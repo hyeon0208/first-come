@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workflow.schema.json",
+  "title": "pmaster workflow.config.json",
+  "description": "Add a key here and in docs/configuration.md together.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "maxIterations": {
+      "description": "How many times in a row the Stop hook may block a stop on a failed verify before it lets the agent stop and records why. Owner: verify-loop.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 3
+    },
+    "maxSameFailure": {
+      "description": "How many times the same failure signature (check or acceptance id plus first error line, numbers removed) may repeat before the agent stops and records the attempts. Owner: agent-flow.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 3
+    },
+    "branchStrategy": {
+      "description": "main: merge to main after verify. gitflow: feature branches go to dev through PRs. Owner: agent-flow.",
+      "type": "string",
+      "enum": [
+        "main",
+        "gitflow"
+      ],
+      "default": "main"
+    },
+    "mainAutoCommit": {
+      "description": "main strategy: after VERIFIED, scripts/land commits on the feature branch and also fast-forwards main. false: main is left alone until a person runs scripts/land --to-main. Owner: agent-flow.",
+      "type": "boolean",
+      "default": false
+    },
+    "autoPush": {
+      "description": "main strategy: push main after it moves. gitflow always pushes the feature branch for its pull request. Owner: agent-flow.",
+      "type": "boolean",
+      "default": false
+    },
+    "design": {
+      "description": "Design step before a screen feature: ai (HTML page the agent writes) or none. pen is Not now. Owner: agent-flow.",
+      "type": "string",
+      "enum": [
+        "ai",
+        "none"
+      ],
+      "default": "ai"
+    },
+    "docsLanguage": {
+      "description": "Language of the project documents (PRODUCT.md, intent, progress, TASKS, PLAN). Owner: pmx-init.",
+      "type": "string",
+      "enum": [
+        "en",
+        "ko",
+        "zh"
+      ],
+      "default": "en"
+    },
+    "selfCorrect": {
+      "description": "Self-correct: when repeated mistakes become a check or a rule. threshold: distinct tasks of one root with the same failure signature before pmx-correct acts. userThreshold: times a user rule is said before it acts. autoApply: apply unprotected corrections directly (protected ones always wait for a person). Owner: self-correct.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "threshold": { "type": "integer", "minimum": 2, "default": 2 },
+        "userThreshold": { "type": "integer", "minimum": 1, "default": 1 },
+        "autoApply": { "type": "boolean", "default": true }
+      }
+    },
+    "checks": {
+      "description": "Project checks that replace the default backend-test, frontend-check and frontend-check-api. Each runs command in cwd when a changed path matches paths (a path ending in / matches that folder; otherwise the exact path), and always with --all. needs: commands that must exist; npm also needs node_modules in cwd. Written by pmx-init --adopt. Owner: pmx-adopt.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "cwd", "command", "paths"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "cwd": { "type": "string", "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$" },
+          "command": { "type": "string", "minLength": 1 },
+          "paths": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$" } },
+          "needs": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+$" } }
+        }
+      }
+    },
+    "stack": {
+      "description": "Stack names used to pick the reference folder (docs/reference-code/<area>/<stack>). Must match the build files. Owner: agent-flow.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "frontend": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

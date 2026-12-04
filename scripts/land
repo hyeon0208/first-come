@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Commits a VERIFIED change and lands it per workflow.config.json (main: fast-forward or wait; gitflow: PR to dev).
+exec node "$(cd "$(dirname "$0")" && pwd)/lib/land.mjs" "$@"
