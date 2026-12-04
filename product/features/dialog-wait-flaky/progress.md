@@ -7,3 +7,4 @@
 - 2026-12-04 대화상자 버튼 5곳을 findOpenDialog로 기다리게 바꾸고 레퍼런스에 두 줄(T-005 대화상자, T-004 입력칸 안내) → (red) → VERIFIED (human interventions: 1, 수용 기준 승인)
 - 2026-12-04 judge: VERIFIED (e5d2ae6, base main, verify 6 checks pass, tests 323 -> 325, audit-run PASS 0 findings)
 - 2026-12-04 self-correct: nothing due
+- 2026-12-04 PR #5(대상 feat/T-004) CI 4개 job pass(Verify 포함). main 반영은 사람이: #4 merge 뒤 #5 대상이 main으로 바뀌면 #5 merge
