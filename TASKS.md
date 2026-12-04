@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-004 [fe] 닉네임 안내 문구 테스트 flaky 수정(버그, 스킬: pmx-run·fe-feat) -> feature: nickname-hint-flaky -> verify: `scripts/verify` VERIFIED, judge VERIFIED -> commit: fix(fe): 닉네임 안내 문구 테스트가 낭독 영역 문구와 겹쳐 실패하던 문제
+
 ## Completed
 
 - [x] T-001 [docs] 제품 정책 확정(기존 README·기획 문서에서 만든 초안) -> verify: 사람이 `product/PRODUCT.md` 승인 -> commit: feat: 제품 정책

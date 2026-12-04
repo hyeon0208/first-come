@@ -1,0 +1,35 @@
+{
+  "feature": "nickname-hint-flaky",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "hint-after-announcement",
+      "description": "재현: 1자를 넣고 안내 문구가 낭독 영역(aria-live)에 나간 뒤에도, 안내 문구가 닉네임 입력칸의 설명으로 보이고 시작하기는 꺼져 있다는 테스트가 통과한다.",
+      "steps": [
+        "닉네임 폼을 그린다. 시작하기는 꺼져 있다.",
+        "닉네임 칸에 '가'를 넣는다.",
+        "낭독 영역에 '닉네임은 2~12자로 입력해 주세요.'가 들어올 때까지 기다린다.",
+        "안내 문구가 닉네임 입력칸의 설명이고, 시작하기는 여전히 꺼져 있다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run src/features/nickname/NicknameForm.test.tsx -t '1자를 넣으면 안내 문구가 보인다'"
+    },
+    {
+      "id": "file-repeat-stable",
+      "description": "NicknameForm.test.tsx 파일 전체를 10번 연달아 돌려 모두 통과한다(flaky가 없다). 1번 항목에서 나온 기준이다.",
+      "steps": [
+        "NicknameForm.test.tsx를 10번 연달아 돌린다.",
+        "한 번이라도 실패하면 실패다."
+      ],
+      "verify": "cd frontend && for i in 1 2 3 4 5 6 7 8 9 10; do npx --no-install vitest run src/features/nickname/NicknameForm.test.tsx || exit 1; done"
+    },
+    {
+      "id": "frontend-suite",
+      "description": "프론트엔드 vitest 전체가 여러 작업자로 함께 돌 때도 통과한다(verify가 실패를 본 조건). 1번 항목에서 나온 기준이다.",
+      "steps": [
+        "frontend에서 vitest 전체를 돌린다.",
+        "모든 테스트가 통과한다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run"
+    }
+  ]
+}
