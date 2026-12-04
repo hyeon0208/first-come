@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-006 [fe] 결제 멱등 키 테스트가 느린 CI에서 5초를 넘기는 문제(버그, 스킬: pmx-run·fe-feat) -> feature: pay-test-timeout -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(fe): 결제 멱등 키 테스트가 역할 질의를 되풀이해 느린 CI에서 시간 초과되던 문제
+
 ## Completed
 
 - [x] T-001 [docs] 제품 정책 확정(기존 README·기획 문서에서 만든 초안) -> verify: 사람이 `product/PRODUCT.md` 승인 -> commit: feat: 제품 정책
