@@ -1,0 +1,24 @@
+{
+  "feature": "dialog-wait-flaky",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "no-role-polling-for-dialog-buttons",
+      "description": "재현(구조): 비동기로 열리는 안내 대화상자의 버튼을 findByRole로 기다리는 곳이 bookingShellFlow.test.tsx와 waitingPage.test.tsx에 없다. 실패하는 역할 질의가 대화상자를 여는 다시 그리기를 밀어 느린 환경에서 1초를 넘기던 원인이다.",
+      "steps": [
+        "두 테스트 파일에서 '결과 보기'나 '확인' 버튼을 findByRole로 기다리는 줄을 찾는다.",
+        "하나라도 있으면 실패다."
+      ],
+      "verify": "! grep -nE \"findByRole\\('button', \\{ name: '(결과 보기|확인)' \\}\\)\" frontend/src/features/booking-shell/bookingShellFlow.test.tsx frontend/src/pages/waitingPage.test.tsx"
+    },
+    {
+      "id": "find-open-dialog-helper",
+      "description": "테스트 도우미 findOpenDialog는 나중에 열리는 대화상자를 기다려 돌려주고, 닫힌 대화상자는 무시하며, 끝내 열리지 않으면 실패한다.",
+      "steps": [
+        "닫힌 <dialog>를 그린 뒤 잠시 후 연다. findOpenDialog는 그 대화상자를 돌려준다.",
+        "닫힌 <dialog>만 있으면 findOpenDialog는 대기 시간 뒤 실패한다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run src/test/findOpenDialog.test.tsx"
+    }
+  ]
+}

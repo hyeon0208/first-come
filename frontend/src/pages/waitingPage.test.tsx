@@ -1,10 +1,11 @@
 import userEvent from '@testing-library/user-event'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../shared/api/client'
 import { api } from '../shared/api/endpoints'
 import type { QueueState } from '../shared/api/types'
+import { findOpenDialog } from '../test/findOpenDialog'
 import { renderWithTheme } from '../test/renderWithTheme'
 import { WaitingPage } from './WaitingPage'
 
@@ -100,7 +101,7 @@ describe('대기열 화면', () => {
     renderWaiting()
 
     // 닫힌 대화상자도 글자는 문서에 있다. 열렸는지는 버튼이 보이는지로 확인한다.
-    expect(await screen.findByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+    expect(within(await findOpenDialog()).getByRole('button', { name: '결과 보기' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '처음부터 다시' })).toBeInTheDocument()
   })
 
@@ -133,7 +134,7 @@ describe('대기열 화면', () => {
     const getRecord = vi.spyOn(api, 'getRecord').mockResolvedValue({ pressedSeconds: null, lineNumber: null } as Awaited<ReturnType<typeof api.getRecord>>)
     renderWaiting()
 
-    expect(await screen.findByRole('button', { name: '결과 보기' })).toBeInTheDocument()
+    expect(within(await findOpenDialog()).getByRole('button', { name: '결과 보기' })).toBeInTheDocument()
     await waitFor(() => expect(getRecord).toHaveBeenCalledWith(7))
     expect(screen.queryByText(/누른 시각/)).not.toBeInTheDocument()
   })
@@ -176,7 +177,7 @@ describe('대기열 화면', () => {
     vi.spyOn(api, 'enter').mockRejectedValue(new ApiError(410, 'SESSION_EXPIRED', ''))
     const router = renderWaiting()
 
-    await userEvent.click(await screen.findByRole('button', { name: '확인' }))
+    await userEvent.click(within(await findOpenDialog()).getByRole('button', { name: '확인' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/shows/1'))
   })

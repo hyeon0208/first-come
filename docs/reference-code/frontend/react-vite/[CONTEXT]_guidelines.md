@@ -29,5 +29,7 @@
 
 - vitest + Testing Library, 테스트 파일은 대상 옆 `<이름>.test.ts(x)`, `describe`·`it` 이름은 한국어 문장. 테마가 필요한 컴포넌트는 `renderWithTheme`로 그린다.
 - 본보기: `frontend/src/features/payment/payOutcome.test.ts`, `frontend/src/features/booking-timer/CountdownTimer.test.tsx`, `frontend/src/test/renderWithTheme.tsx`
+- 비동기로 열리는 대화상자 안의 버튼은 `findByRole`로 기다리지 않는다. `within(await findOpenDialog()).getByRole(...)`로 확인한다(`frontend/src/test/findOpenDialog.ts`). 열리기 전에 실패하는 역할 질의가 무거워 느린 CI에서 1초를 넘긴다.
+- 입력칸 안내 문구(`TextInput`의 `status`)는 낭독 영역(`aria-live`)에도 한 프레임 뒤에 쓰이므로 화면 전체 `getByText`로 찾지 않는다. `toHaveAccessibleDescription`으로 확인한다(`frontend/src/features/nickname/NicknameForm.test.tsx`).
 - e2e는 Playwright `frontend/e2e/*.spec.ts`(compose로 앱을 띄운 뒤, 테스트 수 비교 밖).
 - 본보기: `frontend/e2e/booking.spec.ts`
