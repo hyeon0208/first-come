@@ -4,3 +4,4 @@
 - 2026-12-04 원인 측정(로컬, 커밋하지 않는 임시 설정 asyncUtilTimeout=100ms): 원래 두 파일은 5번 중 0번 통과(대화상자 5곳 실패), findOpenDialog로 고친 시안은 10번 중 10번 통과. 50ms에서는 고친 시안도 실패(대화상자 밖 findByRole, 범위 밖)
 - 2026-12-04 approved: intent and acceptance (2 items) by 사용자
 - 2026-12-04 approval: T-005 수용 기준 2개, 범위 대화상자 버튼 5곳, 브랜치는 T-004 위에 쌓기(PR #5 대상 feat/T-004)
+- 2026-12-04 대화상자 버튼 5곳을 findOpenDialog로 기다리게 바꾸고 레퍼런스에 두 줄(T-005 대화상자, T-004 입력칸 안내) → (red) → VERIFIED (human interventions: 1, 수용 기준 승인)
