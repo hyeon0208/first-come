@@ -36,6 +36,8 @@ pmaster 기준과 다른 점. 고칠 항목은 사람이 고르고, 고친 것�
 - 레퍼런스 차이(2026-12-04, `docs/reference-code/`): 백엔드는 계층 패키지 안에 `application/dto`를 두고, 읽기·쓰기 서비스를 나누며 외부 호출은 Facade가 트랜잭션 밖에서 묶는다. 엔티티 이름에 `Entity`를 붙인다. 테스트는 모두 실제 MySQL·Redis(Testcontainers)다(pmaster는 H2).
 - 레퍼런스 차이: 프론트 API 타입은 OpenAPI에서 생성하지 않고 `shared/api/types.ts`에 손으로 적는다(pmaster는 `openapi.json` → `schema.d.ts`, `check:api`). 백엔드 응답이 바뀌면 타입이 어긋나도 검사가 잡지 못한다.
 
+- 2026-12-04 사용자 결정: 위 항목 중 지금 고칠 것은 없다(모두 그대로 두고 기록으로 남김).
+
 ## Workflow
 
 - 브랜치 전략: `main`(`workflow.config.json`, `docs/configuration.md` 참고).
