@@ -38,7 +38,7 @@
 | git hook을 켠다 | `scripts/doctor`가 `core.hooksPath` 확인 | `scripts/doctor` |
 | 번역 문서는 영어판과 제목 구조·갱신일을 맞춘다 | `npm run check:docs` | `scripts/check-docs.mjs` |
 | 완료 판정은 `scripts/verify`가 한다(VERIFIED만 완료) | `scripts/verify`, CI job `verify` | `scripts/lib/verify/`, `.github/workflows/ci.yml` |
-| `acceptance.json`에는 기준만 둔다(`passes` 같은 결과 필드 금지, 항목 3~10개) | `scripts/verify` 스키마 검사 | `scripts/lib/verify/acceptance.mjs` |
+| `acceptance.json`에는 기준만 둔다(`passes` 같은 결과 필드 금지, 항목은 기능 3~10개, 버그 1~10개이고 재현 항목이 먼저) | `scripts/verify` 스키마 검사 | `scripts/lib/verify/acceptance.mjs` |
 | 새 acceptance 항목은 기준·실패 테스트 커밋 뒤 구현 커밋 | `scripts/verify` red 확인 | `scripts/lib/verify/red.mjs` |
 | 기본 브랜치 merge-base 대비 테스트를 줄이거나 skip하지 않는다 | `scripts/verify` 테스트 수 비교 | `scripts/lib/verify/test-count.mjs` |
 | 빌드 파일의 프레임워크 버전이 레퍼런스 기준 버전(major.minor)과 같다 | `scripts/verify` 검사 `reference-versions` | `scripts/check-versions.mjs` |

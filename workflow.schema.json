@@ -35,8 +35,17 @@
       "type": "boolean",
       "default": false
     },
+    "mainLanding": {
+      "description": "main strategy: how main moves. local: scripts/land fast-forwards main (mainAutoCommit, or a person's scripts/land --to-main). pr: scripts/land pushes the feature branch and opens a pull request to main (right away with autoPush, otherwise after a person approves scripts/land --open-pr); main moves only when a person merges it. Ignored with gitflow. Owner: fewer-interventions.",
+      "type": "string",
+      "enum": [
+        "local",
+        "pr"
+      ],
+      "default": "local"
+    },
     "autoPush": {
-      "description": "main strategy: push main after it moves. gitflow always pushes the feature branch for its pull request. Owner: agent-flow.",
+      "description": "main strategy: push main after it moves; with mainLanding pr, push the feature branch and open its pull request without asking. gitflow always pushes the feature branch for its pull request. Owner: agent-flow.",
       "type": "boolean",
       "default": false
     },

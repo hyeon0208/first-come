@@ -9,7 +9,7 @@ description: Prove a feature works and leave evidence. Use when finishing a task
 
 ## Feature map
 
-- Criteria: `product/features/<feature>/acceptance.json` (3 to 10 items: `id`, `description`, `steps`, `verify`).
+- Criteria: `product/features/<feature>/acceptance.json` (3 to 10 items for a feature, 1 to 10 for a bug with the reproduction first: `id`, `description`, `steps`, `verify`).
 - Iteration log: `product/features/<feature>/progress.md`.
 - Active task: the `In Progress` item in `TASKS.md`; its `-> feature: <slug>` names the feature.
 - API: `backend/src/main/kotlin/**/<domain>/api/*Controller.kt`, contract `backend/openapi.json`.
