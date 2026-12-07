@@ -170,13 +170,19 @@ function openPr(root, branch, base, message, { result, audit, evidence }, env, s
     say(`land: pull request already open: ${existing.out}`);
     return true;
   }
-  const pr = run("gh", ["pr", "create", "--base", base, "--head", branch, "--title", message ?? git(root, "log", "-1", "--format=%s").out.trim(), "--body", prBody(result, audit.out, evidence, git(root, "rev-parse", "HEAD").out.trim())], root, env);
+  const pr = run("gh", ["pr", "create", "--base", base, "--head", branch, "--title", message ?? prTitle(root, base), "--body", prBody(result, audit.out, evidence, git(root, "rev-parse", "HEAD").out.trim())], root, env);
   if (!pr.ok) {
     say(`land: gh pr create failed: ${pr.err}`);
     return false;
   }
   say(`land: pull request to ${base}: ${pr.out}. Merging is left to a person.`);
   return true;
+}
+
+// Name the pull request (and its squash commit) after the work: skip the progress and correction commits pmx-run adds last.
+function prTitle(root, base) {
+  const subjects = git(root, "log", "--no-merges", "--format=%s", `${base}..HEAD`).out.split("\n").filter(Boolean);
+  return subjects.find((s) => !/^chore\(correct\):|^chore: .+ progress$/.test(s)) ?? git(root, "log", "-1", "--format=%s").out.trim();
 }
 
 // verify must be VERIFIED and audit-run must pass, in that order.
