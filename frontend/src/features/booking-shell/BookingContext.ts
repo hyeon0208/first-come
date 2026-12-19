@@ -14,6 +14,8 @@ export interface Booking {
   step: Step
   isPaying: boolean
   setPaying: (isPaying: boolean) => void
+  // 결제가 서버에서 진행 중일 수 있다. 결과가 정해질 때까지 화면을 잠그고 기다렸다가 알린다
+  waitForPayResult: () => void
   // 서버가 준 최신 상태를 반영한다
   applyState: (state: BookingState, receivedAt?: number) => void
   // 다음 단계로 간다(묻지 않는다)
