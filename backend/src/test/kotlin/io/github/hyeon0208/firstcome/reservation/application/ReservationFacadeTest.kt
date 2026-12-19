@@ -185,11 +185,11 @@ class ReservationFacadeTest : BaseServiceTest() {
             }
         }
 
-        given("사용자가 좌석 1, 2를 선점했고, 결제하는 동안 예매 가능 시간이 끝난 데다 결제 취소까지 실패할 때") {
+        given("사용자가 좌석 1, 2를 선점했고, 결제하는 동안 결제 처리 기한이 지난 데다 결제 취소까지 실패할 때") {
             val userId = fixture.createUser()
             val performanceId = fixture.enterPerformance(userId)
             fixture.holdSeats(userId, performanceId, listOf(1, 2))
-            fakePaymentClient.beforeApprove = { testClock.advance(Duration.ofMinutes(7).plusSeconds(1)) }
+            fakePaymentClient.beforeApprove = { testClock.advance(Duration.ofMinutes(8).plusSeconds(1)) }
             fakePaymentClient.failsToCancel = true
 
             `when`("결제를 요청하면") {

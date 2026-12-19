@@ -16,7 +16,7 @@ import java.time.LocalDateTime
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 
-// 반드시 지킬 규칙 1: 결제를 부르기 전에 확인한 조건(예매 가능 시간, 공연 시작 시각)은 결제가 승인된 뒤 확정 단계에서 다시 확인한다.
+// 반드시 지킬 규칙 1: 결제를 부르기 전에 확인한 조건(결제 처리 기한, 공연 시작 시각)은 결제가 승인된 뒤 확정 단계에서 다시 확인한다.
 // 어긋나면 확정하지 않고 결제를 자동 취소한 뒤 시간 초과로 알린다.
 class ReservationRecheckTest : BaseServiceTest() {
     @Autowired
@@ -32,11 +32,11 @@ class ReservationRecheckTest : BaseServiceTest() {
     private lateinit var reservationFacade: ReservationFacade
 
     init {
-        given("사용자가 좌석 1, 2를 선점했고, 결제하는 동안 예매 가능 시간 7분이 끝날 때") {
+        given("사용자가 좌석 1, 2를 선점했고, 결제하는 동안 결제 처리 기한(예매 가능 시간 7분 + 1분)이 지날 때") {
             val userId = fixture.createUser()
             val performanceId = fixture.enterPerformance(userId)
             fixture.holdSeats(userId, performanceId, listOf(1, 2))
-            fakePaymentClient.beforeApprove = { testClock.advance(Duration.ofMinutes(7).plusSeconds(1)) }
+            fakePaymentClient.beforeApprove = { testClock.advance(Duration.ofMinutes(8).plusSeconds(1)) }
 
             `when`("결제를 요청하면") {
                 val exception = shouldThrow<BusinessException> { fixture.reserve(userId, performanceId, "key-1") }
