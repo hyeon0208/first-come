@@ -98,16 +98,17 @@ interface JpaPerformanceSeatRepository : JpaRepository<PerformanceSeatEntity, Lo
     )
     fun startPaying(performanceId: Long, participantNo: Int, now: LocalDateTime): Int
 
-    // 예매 완료: 결제가 승인된 뒤, 결제 중이고 예매 가능 시간이 남았을 때만 확정한다.
+    // 예매 완료: 결제가 승인된 뒤, 결제 중이고 결제 처리 기한이 남았을 때만 확정한다.
+    // 기한은 좌석의 만료 시각 + 유예 시간이다. 부르는 쪽이 "현재 시각 - 유예 시간"을 earliestExpiresAt으로 넘긴다.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """
         update PerformanceSeatEntity s
         set s.status = RESERVED, s.expiresAt = null, s.updatedAt = :now
-        where s.performanceId = :performanceId and s.participantNo = :participantNo and s.status = PAYING and s.expiresAt >= :now
+        where s.performanceId = :performanceId and s.participantNo = :participantNo and s.status = PAYING and s.expiresAt >= :earliestExpiresAt
         """,
     )
-    fun reserve(performanceId: Long, participantNo: Int, now: LocalDateTime): Int
+    fun reserve(performanceId: Long, participantNo: Int, earliestExpiresAt: LocalDateTime, now: LocalDateTime): Int
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(

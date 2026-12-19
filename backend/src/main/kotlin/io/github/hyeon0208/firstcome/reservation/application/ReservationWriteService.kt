@@ -99,11 +99,11 @@ class ReservationWriteService(
         )
     }
 
-    // 3단계: 결제가 승인된 뒤 확정한다. 예매 가능 시간과 공연 시작 시각을 좌석 확정 단계가 다시 확인하고,
+    // 3단계: 결제가 승인된 뒤 확정한다. 결제 처리 기한과 공연 시작 시각을 좌석 확정 단계가 다시 확인하고,
     // 어긋나면 확정하지 않는다(ReservationFacade가 결제를 취소한다).
     fun confirmReservation(pending: PendingReservation, approval: PaymentApproval) {
         if (!performanceSeatWriteService.reserve(pending.performanceId, pending.participantNo, pending.seatCount)) {
-            logger.info("예매 확정 실패(결제 중 예매 가능 시간이 끝났거나 공연이 시작됨) reservationId={}", pending.reservationId)
+            logger.info("예매 확정 실패(결제 처리 기한이 지났거나 공연이 시작됐거나 회차가 끝남) reservationId={}", pending.reservationId)
             throw BusinessException(ReservationErrorCode.BOOKING_TIME_EXPIRED)
         }
 
