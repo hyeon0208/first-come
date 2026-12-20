@@ -136,7 +136,10 @@ class PerformanceSeatWriteService(
         if (performance == null || !performance.isActive || performance.isStartedAt(now)) {
             return false
         }
-        return performanceSeatRepository.reserve(performanceId, participantNo, now.minus(bookingProperties.payingGrace), now) == seatCount
+        // 결제 요청은 만료 시각(선점 7분)까지, 승인 결과는 만료 시각 + 유예 시간(총 8분)까지 받는다.
+        // 만료 시각 + 유예 시간 >= 지금  ⇔  만료 시각 >= 지금 - 유예 시간
+        val earliestExpiresAt = now.minus(bookingProperties.payingGrace)
+        return performanceSeatRepository.reserve(performanceId, participantNo, earliestExpiresAt, now) == seatCount
     }
 
     // 결제가 승인되지 않았을 때 선점으로 되돌린다. 예매 가능 시간은 그대로 흐른다.
