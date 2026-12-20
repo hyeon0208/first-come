@@ -121,8 +121,9 @@ class PerformanceSeatWriteService(
     fun startPaying(performanceId: Long, participantNo: Int, seatCount: Int): Boolean =
         performanceSeatRepository.startPaying(performanceId, participantNo, LocalDateTime.now(clock)) == seatCount
 
-    // 결제가 승인된 뒤 확정한다. 결제 전에 확인한 조건(회차가 진행 중인지, 예매 가능 시간, 공연 시작 시각)을 여기서 다시 확인한다.
-    // 좌석 쪽 조건은 UPDATE의 WHERE(결제 중, 만료 전)가 확인한다.
+    // 결제가 승인된 뒤 확정한다. 회차가 진행 중인지, 결제 처리 기한, 공연 시작 시각을 여기서 다시 확인한다.
+    // 좌석 쪽 조건은 UPDATE의 WHERE(결제 중, 결제 처리 기한 전)가 확인한다. 기한은 선점 만료 시각에서 세므로 중복 요청이나 재시도로 늘지 않고,
+    // 결제 중인 회차를 끝내는 시각(PerformanceWriteService.endIfDue)과 같다.
     // 회차 행을 잠가 읽어, 결제하는 사이 회차가 끝났다면(다른 화면에서 "처음부터 다시" 등) 확정하지 않는다.
     // 사용자는 확정과 함께 회차를 끝내므로 쓰기 잠금으로, 다른 참가자는 서로 막지 않게 공유 잠금으로 읽는다.
     fun reserve(performanceId: Long, participantNo: Int, seatCount: Int): Boolean {
@@ -135,7 +136,10 @@ class PerformanceSeatWriteService(
         if (performance == null || !performance.isActive || performance.isStartedAt(now)) {
             return false
         }
-        return performanceSeatRepository.reserve(performanceId, participantNo, now) == seatCount
+        // 결제 요청은 만료 시각(선점 7분)까지, 승인 결과는 만료 시각 + 유예 시간(총 8분)까지 받는다.
+        // 만료 시각 + 유예 시간 >= 지금  ⇔  만료 시각 >= 지금 - 유예 시간
+        val earliestExpiresAt = now.minus(bookingProperties.payingGrace)
+        return performanceSeatRepository.reserve(performanceId, participantNo, earliestExpiresAt, now) == seatCount
     }
 
     // 결제가 승인되지 않았을 때 선점으로 되돌린다. 예매 가능 시간은 그대로 흐른다.

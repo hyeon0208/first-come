@@ -24,7 +24,7 @@ interface ReservationApi {
 
     @Operation(
         summary = "결제하고 예매 확정",
-        description = "선점한 좌석 전체를 결제한다. 결제가 승인된 뒤 예매 가능 시간과 공연 시작 시각을 다시 확인하고, 어긋나면 확정하지 않고 결제를 자동으로 취소한다. " +
+        description = "선점한 좌석 전체를 결제한다. 예매 가능 시간 안에 시작한 결제는 그 시간이 끝나고 1분 뒤(결제 처리 기한)까지 확정한다. 결제가 승인된 뒤 이 기한과 공연 시작 시각을 다시 확인하고, 어긋나면 확정하지 않고 결제를 자동으로 취소한다. " +
             "같은 선점에는 결제가 한 번에 한 건만 진행되며, 진행 중에 온 요청은 멱등 키가 달라도 결제를 부르지 않고 거절한다.",
     )
     @ApiResponse(responseCode = "201", description = "예매 확정. 같은 멱등 키로 다시 보내면 결제 없이 그 예매를 돌려준다.")
@@ -35,7 +35,7 @@ interface ReservationApi {
     )
     @ApiResponse(
         responseCode = "409",
-        description = "PAYMENT_IN_PROGRESS(같은 선점에 결제 진행 중), BOOKING_TIME_EXPIRED(결제 중 예매 가능 시간이 끝났거나 공연이 시작되어 결제를 취소함. 회차가 시간 초과로 끝남), " +
+        description = "PAYMENT_IN_PROGRESS(같은 선점에 결제 진행 중), BOOKING_TIME_EXPIRED(결제 중 결제 처리 기한(예매 가능 시간 + 1분)이 지났거나 공연이 시작되어 결제를 취소함. 회차가 시간 초과로 끝남), " +
             "HOLD_NOT_FOUND, HOLD_EXPIRED, PERFORMANCE_ALREADY_STARTED, IDEMPOTENCY_KEY_IN_PROGRESS, IDEMPOTENCY_KEY_ALREADY_FAILED",
         content = [Content(schema = Schema(implementation = ErrorResponse::class))],
     )

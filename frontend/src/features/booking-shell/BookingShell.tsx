@@ -23,6 +23,7 @@ import { CountdownTimer } from '../booking-timer'
 import { useSession } from '../session'
 import { BookingContext, type Booking } from './BookingContext'
 import { activeTimer, stabilizeClock, timerNotice, toBookingClock, type BookingClock } from './bookingClock'
+import { askPayResult } from './payResult'
 import { leaveKind, stepOf, stepPath, type LeaveKind, type Step } from './steps'
 
 interface Loaded {
@@ -42,6 +43,10 @@ type Notice =
 // 화면 타이머가 0이 된 직후에는 서버 시계가 아직 그 시각을 지나지 않았을 수 있다. 조금 기다렸다가 끝난 것으로 본다.
 const EXPIRY_MARGIN_MS = 300
 
+// 서버에서 결제가 진행 중일 때 결과를 묻는 간격과, 연속으로 닿지 않을 때 그만 묻는 횟수.
+const PAY_RESULT_POLL_MS = 1000
+const PAY_RESULT_MAX_FAILURES = 5
+
 // 예매 화면(좌석~결제)의 틀. 머리의 타이머, 나가기·뒤로 가기 확인, 시간 종료·세션 만료 안내를 한 곳에서 맡는다.
 export function BookingShell() {
   const runId = Number(useParams().runId)
@@ -55,7 +60,10 @@ export function BookingShell() {
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [state, setState] = useState<BookingState | null>(null)
   const [clock, setClock] = useState<BookingClock | null>(null)
-  const [isPaying, setPaying] = useState(false)
+  const [isRequestingPay, setPaying] = useState(false)
+  // 서버에서 이 회차의 결제가 진행 중이거나 진행 중일 수 있어 결과를 기다린다(새로고침, 다른 탭, 응답이 끊긴 경우).
+  const [isWaitingPayResult, setWaitingPayResult] = useState(false)
+  const isPaying = isRequestingPay || isWaitingPayResult
   const [notice, setNotice] = useState<Notice | null>(null)
   const soldOutRecordLine = useSoldOutRecordLine(runId, notice?.kind === 'soldOut')
   const [pendingLeave, setPendingLeave] = useState<LeaveKind | null>(null)
@@ -91,6 +99,7 @@ export function BookingShell() {
   // receivedAt은 그 상태를 서버에서 받은 화면 시각이다.
   const applyState = useCallback((next: BookingState, receivedAt: number = Date.now()) => {
     setState(next)
+    setWaitingPayResult(next.phase === 'PAYING')
     setClock((previous) => stabilizeClock(previous, toBookingClock(next, receivedAt)))
   }, [])
 
@@ -145,10 +154,12 @@ export function BookingShell() {
       move(`/practice/${runId}/complete?showId=${state.showId}`, true)
     } else if (state.phase === 'SELECTING' && step !== 'seat') {
       move(stepPath(runId, 'seat'), true)
+    } else if (isWaitingPayResult && step !== 'pay') {
+      move(stepPath(runId, 'pay'), true)
     } else if (state.phase !== 'SELECTING' && step === 'seat') {
       move(stepPath(runId, state.phase === 'PAYING' ? 'pay' : 'price'), true)
     }
-  }, [state, step, runId, move])
+  }, [state, step, runId, move, isWaitingPayResult])
 
   // 다른 주소로 가려 할 때: 우리가 정한 이동은 그대로 두고, 그 밖에는 단계에 맞는 확인을 받는다.
   const blocker = useBlocker(({ nextLocation }) => {
@@ -255,6 +266,51 @@ export function BookingShell() {
     move(`/practice/${runId}/complete?showId=${showId}`, true)
   }, [move, runId, showId])
 
+  // 서버에서 결제가 진행 중이면 결과가 정해질 때까지 묻는다. 서버는 늦어도 결제 처리 기한(예매 가능 시간 + 1분)에는 회차를 끝낸다(ADR 0011).
+  useEffect(() => {
+    if (!isWaitingPayResult) return
+    let cancelled = false
+    let failures = 0
+    let timeout = 0
+
+    async function poll() {
+      const result = await askPayResult(runId)
+      if (cancelled) return
+      if (result.kind === 'confirmed') {
+        complete()
+        return
+      }
+      if (result.kind === 'ended') {
+        setWaitingPayResult(false)
+        reportError(result.error, MESSAGES.generalError)
+        return
+      }
+      if (result.kind === 'active' && result.state.phase !== 'PAYING') {
+        // 시간이 막 끝났는데 서버 시계가 아직 그 시각 전이면, 서버가 끝낼 때까지 더 묻는다.
+        const holdEndsAt = latest.current.clock?.holdEndsAt ?? null
+        const isHoldOver = holdEndsAt !== null && Date.now() > holdEndsAt
+        if (result.state.phase !== 'HELD' || !isHoldOver) {
+          applyState(result.state)
+          if (result.state.phase === 'HELD') notify(MESSAGES.pay.failed, 'error')
+          return
+        }
+      }
+      failures = result.kind === 'unknown' ? failures + 1 : 0
+      if (failures >= PAY_RESULT_MAX_FAILURES) {
+        setWaitingPayResult(false)
+        notify(MESSAGES.generalError, 'error')
+        return
+      }
+      timeout = window.setTimeout(poll, PAY_RESULT_POLL_MS)
+    }
+
+    void poll()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+    }
+  }, [isWaitingPayResult, runId, applyState, complete, notify, reportError])
+
   const booking = useMemo<Booking | null>(() => {
     if (!loaded || !state || !clock || session.status !== 'ready' || !session.user) return null
     return {
@@ -267,6 +323,7 @@ export function BookingShell() {
       step,
       isPaying,
       setPaying,
+      waitForPayResult: () => setWaitingPayResult(true),
       applyState,
       go,
       complete,
@@ -286,8 +343,26 @@ export function BookingShell() {
   function onTimerExpire() {
     // 결제 중에는 종료 안내를 띄우지 않는다. 성공인지 시간 초과인지는 서버의 확정 단계가 정한다.
     if (latest.current.isPaying || !timer) return
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       if (latest.current.isPaying || latest.current.ended) return
+      // 다른 탭에서 결제했으면 시간이 끝나도 예매가 확정됐거나 확정될 수 있다. 알리기 전에 서버에 묻는다.
+      if (timer.kind === 'booking') {
+        const result = await askPayResult(runId)
+        if (latest.current.isPaying || latest.current.ended || latest.current.phase === 'SELECTING') return
+        if (result.kind === 'confirmed') {
+          complete()
+          return
+        }
+        if (result.kind === 'active' && result.state.phase === 'PAYING') {
+          applyState(result.state)
+          return
+        }
+        // 결제 화면에서 서버에 닿지 않으면 단정하지 않고 더 묻는다.
+        if (result.kind === 'unknown' && latest.current.step === 'pay') {
+          setWaitingPayResult(true)
+          return
+        }
+      }
       // 그사이 선택 완료가 성공했으면 좌석 선택 시간은 더 보지 않는다(선점 중이면 예매 가능 시간을 끝까지 준다).
       if (timer.kind === 'seatSelection' && latest.current.phase !== 'SELECTING') return
       // 이미 떠 있는 안내(매진 등)는 덮어쓰지 않는다.
