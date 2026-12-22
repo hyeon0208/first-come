@@ -4,13 +4,13 @@
   "items": [
     {
       "id": "waits-until-joins-stop",
-      "description": "재현(구조): 멈춤 확인이 고정 시간 대신 참가자 수가 멈출 때까지 기다리고, 테스트가 통과한다.",
+      "description": "재현(구조): 백엔드 테스트가 Thread.sleep으로 실제 시간을 기다리지 않고, 바꾼 테스트가 모두 통과한다(실제 시간을 재는 DifficultyCalibrationTest는 뺀다).",
       "steps": [
-        "다른 서버가 회차를 끝낸 것처럼 DB만 바꾼다.",
-        "참가자 수가 1초 동안 그대로일 때까지 기다린다.",
-        "그 뒤 늘지 않고, 전체 301명보다 적다."
+        "무언가 일어나기를 기다리는 곳은 Awaitility로 그 조건을 기다린다.",
+        "느린 상대를 흉내 내는 곳은 CountDownLatch로 순서를 정한다.",
+        "더 일어나지 않는다는 확인은 남은 가상 경쟁자 예약이 0인지로 본다."
       ],
-      "verify": "grep -q 'val joinedAfterStop = awaitJoinsStopped' backend/src/test/kotlin/io/github/hyeon0208/firstcome/competitor/application/CompetitorTakesSeatTest.kt && ./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorTakesSeatTest'"
+      "verify": "! grep -rn 'Thread.sleep' backend/src/test --include='*.kt' --exclude=DifficultyCalibrationTest.kt && ./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorTakesSeatTest' --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorDbLimitTest' --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorQuitTest' --tests 'io.github.hyeon0208.firstcome.performance.application.SchedulerLockTest' --tests 'io.github.hyeon0208.firstcome.practicequeue.application.PracticeQueueTest' --tests 'io.github.hyeon0208.firstcome.reservation.infrastructure.HttpPaymentClientTest'"
     }
   ]
 }
