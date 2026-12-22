@@ -4,11 +4,15 @@ import io.github.hyeon0208.firstcome.performance.PerformanceResult
 import io.github.hyeon0208.firstcome.performance.infrastructure.JpaPerformanceRepository
 import io.github.hyeon0208.firstcome.support.test.BaseServiceTest
 import io.kotest.matchers.shouldBe
+import java.sql.DriverManager
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.awaitility.Awaitility.await
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.support.TransactionTemplate
+import org.testcontainers.mysql.MySQLContainer
 
 class PerformanceLockOrderTest : BaseServiceTest() {
     @Autowired
@@ -20,6 +24,19 @@ class PerformanceLockOrderTest : BaseServiceTest() {
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
 
+    @Autowired
+    private lateinit var mysqlContainer: MySQLContainer
+
+    private fun awaitLockWait() {
+        DriverManager.getConnection(mysqlContainer.jdbcUrl, "root", mysqlContainer.password).use { connection ->
+            await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(10)).until {
+                connection.createStatement().use { statement ->
+                    statement.executeQuery("SELECT COUNT(*) FROM performance_schema.data_lock_waits").use { it.next() && it.getInt(1) > 0 }
+                }
+            }
+        }
+    }
+
     private fun <T> requestWhileEnding(performanceId: Long, request: () -> T): Pair<Result<T>, Result<Unit>> {
         val locked = CountDownLatch(1)
         val ending = CompletableFuture.supplyAsync {
@@ -27,7 +44,7 @@ class PerformanceLockOrderTest : BaseServiceTest() {
                 transactionTemplate.executeWithoutResult {
                     performanceRepository.findByIdForUpdate(performanceId)
                     locked.countDown()
-                    Thread.sleep(LOCK_WAIT_MILLIS)
+                    awaitLockWait()
                     performanceWriteService.end(performanceId, PerformanceResult.SUCCESS)
                 }
             }
@@ -70,9 +87,5 @@ class PerformanceLockOrderTest : BaseServiceTest() {
                 }
             }
         }
-    }
-
-    companion object {
-        private const val LOCK_WAIT_MILLIS = 500L
     }
 }
