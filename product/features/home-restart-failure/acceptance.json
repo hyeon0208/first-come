@@ -1,0 +1,16 @@
+{
+  "feature": "home-restart-failure",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "restart-failure-notified",
+      "description": "재현: 회차를 끝내지 못하면 오류 안내가 뜨고 진행 중 띠는 그대로 남는다.",
+      "steps": [
+        "진행 중 회차가 있는 홈을 연다.",
+        "회차 끝내기가 실패하게 하고 \"처음부터 다시\"를 누른다.",
+        "오류 안내가 보이고 띠가 남아 있다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run src/pages/HomePage.test.tsx"
+    }
+  ]
+}
