@@ -26,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-// 연습 시작 줄(design 3장 L1~L7, spec 6장). 상한을 2로 줄여 잰다. 입장시키기는 주기 작업 대신 직접 부른다.
+// 연습 시작 줄. 상한을 2로 줄여 잰다. 입장시키기는 주기 작업 대신 직접 부른다.
 // 같은 검사를 MySQL 구현(이 클래스)과 Redis 구현(RedisPracticeQueueTest)에 돌린다.
 @SpringBootTest(properties = ["booking.max-active-performances=2"])
 @ActiveProfiles("test")
@@ -148,7 +148,7 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
             `when`("새로 온 사람이 연습 시작을 누르면") {
                 val result = start(newcomer)
 
-                then("빈 자리를 바로 쓰지 않고 줄 뒤에 선다(L1)") {
+                then("빈 자리를 바로 쓰지 않고 줄 뒤에 선다") {
                     result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
                 }
             }
@@ -190,7 +190,7 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
             `when`("빠진 사람이 다시 연습 시작을 누르면") {
                 val result = start(silent91)
 
-                then("맨 뒤에 새로 선다(L5)") {
+                then("맨 뒤에 새로 선다") {
                     result.shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
                 }
             }
@@ -281,7 +281,7 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
                 release.countDown()
                 holder.join()
 
-                then("잠금을 기다리지 않고 바로 줄 뒤에 선다(spec 6장 0번)") {
+                then("잠금을 기다리지 않고 바로 줄 뒤에 선다") {
                     result.getOrThrow().shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
                     (elapsedMillis < 2_000) shouldBe true
                 }

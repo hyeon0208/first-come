@@ -10,8 +10,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
-// 연습 시작 줄의 MySQL 구현(spec 6장). 순서는 id 순이고, 시각은 DB 시각(NOW(6))이다.
-// 줄 서기는 줄 서기 잠금(practice_queue_lock)을 잡아 한 줄로 넣는다. 회차 만들기 잠금과는 따로다(spec 6장 0번).
+// 연습 시작 줄의 MySQL 구현. 순서는 id 순이고, 시각은 DB 시각(NOW(6))이다.
+// 줄 서기는 줄 서기 잠금(practice_queue_lock)을 잡아 한 줄로 넣는다. 회차 만들기 잠금과는 따로다.
 @Repository
 @ConditionalOnProperty("practice-queue.store", havingValue = "mysql", matchIfMissing = true)
 class MySqlPracticeQueueStore(

@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.springframework.beans.factory.annotation.Autowired
 
-// 회차가 끝난 뒤 늦게 닿은 좌석 요청(가상 경쟁자): 좌석을 바꾸지 않는다(followup B3).
+// 회차가 끝난 뒤 늦게 닿은 좌석 요청(가상 경쟁자): 좌석을 바꾸지 않는다.
 // 사용자 요청은 BookingFacade가 먼저 회차를 확인하지만, 가상 경쟁자는 좌석 서비스를 바로 부른다.
 class EndedPerformanceSeatTest : BaseServiceTest() {
     @Autowired

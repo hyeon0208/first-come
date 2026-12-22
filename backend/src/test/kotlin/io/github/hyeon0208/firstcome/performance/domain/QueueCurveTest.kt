@@ -7,7 +7,7 @@ import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
-// 회차 안 대기열의 숫자. 기대값은 load-improvement design 5장 "반응 시간별 줄 번호와 입장" 표와 "불규칙하게 줄어드는 모양" 조건 1~5다.
+// 회차 안 대기열의 숫자.
 class QueueCurveTest : BehaviorSpec({
     fun hard(seed: Long = 1) = QueueCurve(length = 300_000, tauSeconds = 10.0, drainRate = 3_000, poolSize = 1_000, seed = seed)
     fun normal(seed: Long = 1) = QueueCurve(length = 30_000, tauSeconds = 30.0, drainRate = 100, poolSize = 1_000, seed = seed)

@@ -8,6 +8,4 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class PracticeQueueProperties(
     val silentAfter: Duration,
     val turnDuration: Duration,
-    val admitInterval: Duration,
-    val admitEnabled: Boolean,
 )

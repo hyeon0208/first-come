@@ -13,7 +13,7 @@ import io.kotest.matchers.shouldNotBe
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 
-// 결제 대사(followup B1·B2): 결제 서버에는 승인이 남았을 수 있는데 우리 DB에서 확정되지 않은 예매를 나중에 찾아 취소한다.
+// 결제 대사: 결제 서버에는 승인이 남았을 수 있는데 우리 DB에서 확정되지 않은 예매를 나중에 찾아 취소한다.
 // 그 순간 바로잡을 수 없는 경우(서버가 꺼짐, 실패 처리 자체가 DB 오류, 취소 실패)를 대신해 "결제 대기로 남은 예매"를 만든다.
 class PaymentReconciliationTest : BaseServiceTest() {
     @Autowired

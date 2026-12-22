@@ -23,7 +23,6 @@ data class BookingProperties(
     // 이 서버가 맡은 회차를 알아보는 값. 뜻은 application.yml의 booking.server 항목에 있다.
     data class Server(
         val name: String,
-        val heartbeatInterval: Duration,
         val silentAfter: Duration,
     )
 

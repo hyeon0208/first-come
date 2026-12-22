@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 
-// 반드시 지킬 규칙 2: 같은 선점에는 결제가 한 번에 한 건만 진행된다.
+// 같은 선점에는 결제가 한 번에 한 건만 진행된다.
 // 멱등 키가 달라도 진행 중에 온 요청은 결제를 부르지 않고 거절한다.
 class ReservationSinglePaymentConcurrencyTest : BaseServiceTest() {
     @Autowired
