@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-020 [be] 동시 연습 상한 테스트가 느린 환경에서 실패하던 문제(버그, 스킬: pmx-run·be-feat) -> feature: limit-test-lock-wait -> verify: 수용 기준 통과, PR CI `verify` 통과 -> commit: fix(be): 동시 연습 상한 테스트가 DB 잠금 대기 3초에 걸려 실패하던 문제
+
 ## Completed
 
 - [x] T-010 [fe] 결제 결과를 기다리는 동안 화면이 시간 종료로 잘못 알리는 문제(버그, 스킬: pmx-plan·pmx-run·fe-feat) -> feature: pay-result-wait -> verify: 최신 pmaster `scripts/verify --root` VERIFIED(커밋 없음) -> commit: fix(fe): 결제 중인 예매를 시간 종료로 잘못 알리던 문제
