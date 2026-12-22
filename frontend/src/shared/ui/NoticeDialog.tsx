@@ -29,8 +29,8 @@ export function NoticeDialog({
         <VStack gap={2}>
           <Heading level={2}>{title}</Heading>
           {lines.map((line) => (
-            <Text key={line} as="p" color="secondary">
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{line}</span>
+            <Text key={line} as="p" color="secondary" hasTabularNumbers>
+              {line}
             </Text>
           ))}
         </VStack>

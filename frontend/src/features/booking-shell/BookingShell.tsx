@@ -372,7 +372,7 @@ export function BookingShell() {
 
   return (
     <>
-      {/* Layout의 높이 채움은 높이가 정해진 부모가 있어야 한다. 화면 높이 상자로 감싸 좌석 배치도가 남은 높이를 모두 쓰게 한다(design 8장). */}
+      {/* Layout의 높이 채움은 높이가 정해진 부모가 있어야 한다. 화면 높이 상자로 감싸 좌석 배치도가 남은 높이를 모두 쓰게 한다. */}
       <VStack height="100dvh">
         <Layout
           header={

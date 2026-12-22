@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { MESSAGES } from '../messages'
 
-// 가짜 로고: 티켓 기호(주색) + "선착순 연습장"(기본 글자색). 크기는 높이로만 받는다(design 8장).
+// 가짜 로고: 티켓 기호(주색) + "선착순 연습장"(기본 글자색). 크기는 높이로만 받는다.
 export function BrandLogo({ height = 24 }: { height?: number }) {
   const maskId = useId()
   return (

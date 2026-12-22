@@ -34,7 +34,7 @@ export function SeatPage() {
   // 경고를 띄운 가선점(끝나는 시각으로 구분한다). 그 가선점이 끝나거나 바뀌면 경고도 사라진다.
   const [warningFor, setWarningFor] = useState<number | null>(null)
   const warnedFor = useRef<number | null>(null)
-  // 이미 잡힌 좌석, 일부를 못 잡음(규칙 19)은 토스트가 아니라 대화상자로 알린다.
+  // 이미 잡힌 좌석, 일부를 못 잡음은 토스트가 아니라 대화상자로 알린다.
   const [alertMessage, setAlertMessage] = useState<string | null>(null)
 
   const selection = useSeatSelection({

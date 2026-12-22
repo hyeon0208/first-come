@@ -8,8 +8,8 @@ const POLL_MS = 3_000
 const UNSTABLE_AFTER_FAILURES = 3
 
 // 연습 시작 줄의 내 상태를 붙들고 있는다.
-// - 줄에 서 있는 동안 3초마다 묻는다(design L8). 숨긴 탭에서도 멈추지 않는다(브라우저가 늦출 뿐이다). 이 조회가 살아 있다는 신호다.
-// - 차례 알림(SSE)에 붙어, 차례가 오면 바로 다시 묻는다. 숨긴 탭은 조회가 1분에 한 번으로 늦춰질 수 있어서다(spec Q6).
+// - 줄에 서 있는 동안 3초마다 묻는다. 숨긴 탭에서도 멈추지 않는다(브라우저가 늦출 뿐이다). 이 조회가 살아 있다는 신호다.
+// - 차례 알림(SSE)에 붙어, 차례가 오면 바로 다시 묻는다. 숨긴 탭은 조회가 1분에 한 번으로 늦춰질 수 있어서다.
 // - 3번 연속 실패하면 연결 불안정. 마지막 값은 그대로 둔다.
 export function usePracticeLine(initial: PracticeQueueStatus | null) {
   const [queue, setQueueState] = useState(initial)
@@ -52,7 +52,7 @@ export function usePracticeLine(initial: PracticeQueueStatus | null) {
     return () => source.close()
   }, [inLine, refresh])
 
-  return { queue, turnEndsAt, setQueue, refresh, isUnstable: failures >= UNSTABLE_AFTER_FAILURES }
+  return { queue, turnEndsAt, setQueue, isUnstable: failures >= UNSTABLE_AFTER_FAILURES }
 }
 
 function turnEndsAtOf(queue: PracticeQueueStatus | null): number | null {

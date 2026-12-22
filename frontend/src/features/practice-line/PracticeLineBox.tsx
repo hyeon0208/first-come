@@ -3,6 +3,7 @@ import { Card } from '@astryxdesign/core/Card'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect } from 'react'
 import { useNow } from '../../shared/hooks/useNow'
@@ -13,7 +14,7 @@ import { lineProgress, type LineView } from './lineState'
 const TEXT = MESSAGES.practiceLine
 const TEN_SECONDS_MS = 10_000
 
-// 상세 예매 칸 안의 줄 상자(design 3장). 난이도 아래, "연습 시작" 버튼 자리에 놓인다.
+// 상세 예매 칸 안의 줄 상자. 난이도 아래, "연습 시작" 버튼 자리에 놓인다.
 // view가 null이면 첫 응답을 기다리는 중이다(확인 중).
 export function PracticeLineBox({
   view,
@@ -79,7 +80,7 @@ function LineBody({ view }: { view: LineView | null }) {
             <Text size="sm" color="secondary">
               {TEXT.position}
             </Text>
-            <Text weight="bold" color="accent" hasTabularNumbers style={{ fontSize: 32, lineHeight: 1.2 }}>
+            <Text type="display-2" weight="bold" color="accent" hasTabularNumbers>
               {(view.kind === 'next' ? 1 : view.position).toLocaleString('ko-KR')}
             </Text>
           </VStack>
@@ -111,15 +112,13 @@ function TurnBody({ endsAt }: { endsAt: number }) {
   }, [])
   return (
     <VStack gap={1}>
-      <div aria-live="assertive">
-        <Text weight="semibold">{TEXT.turnTitle}</Text>
-      </div>
+      <Text as="div" weight="semibold" aria-live="assertive">
+        {TEXT.turnTitle}
+      </Text>
       <Text color="secondary" hasTabularNumbers aria-hidden>
         {TEXT.turnDescription(formatRemaining(remaining))}
       </Text>
-      <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-        {remaining <= TEN_SECONDS_MS && remaining > 0 ? TEXT.turnTenSeconds : ''}
-      </span>
+      <VisuallyHidden role="status">{remaining <= TEN_SECONDS_MS && remaining > 0 ? TEXT.turnTenSeconds : ''}</VisuallyHidden>
     </VStack>
   )
 }
@@ -127,9 +126,9 @@ function TurnBody({ endsAt }: { endsAt: number }) {
 function OutBody({ title, description }: { title: string; description: string }) {
   return (
     <VStack gap={1}>
-      <div role="status">
-        <Text weight="semibold">{title}</Text>
-      </div>
+      <Text as="div" weight="semibold" role="status">
+        {title}
+      </Text>
       <Text size="sm" color="secondary">
         {description}
       </Text>

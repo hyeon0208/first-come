@@ -30,7 +30,7 @@ export function PaymentForm({ quote, isPaying, onPay }: { quote: Quote; isPaying
   }
 
   return (
-    // 구역마다 1px 구분선, 구역 사이 32px(design 8장).
+    // 구역마다 1px 구분선, 구역 사이 32px.
     <VStack gap={8}>
       <VStack gap={2}>
         <Heading level={2}>티켓 주문상세</Heading>

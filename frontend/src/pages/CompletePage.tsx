@@ -42,7 +42,7 @@ export function CompletePage() {
           <VStack gap={0.5} hAlign="center">
             <Text color="secondary">걸린 시간</Text>
             <Heading level={2} type="display-2">
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{`오픈 뒤 ${formatElapsed(result.data.record.elapsedSeconds)}`}</span>
+              <Text type="inherit" hasTabularNumbers>{`오픈 뒤 ${formatElapsed(result.data.record.elapsedSeconds)}`}</Text>
             </Heading>
           </VStack>
           <Card variant="muted" padding={5}>
@@ -60,12 +60,12 @@ export function CompletePage() {
               <MetadataListItem label="난이도">{DIFFICULTY_NAMES[result.data.record.difficulty]}</MetadataListItem>
               {result.data.record.pressedSeconds !== null && (
                 <MetadataListItem label="누른 시각">
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{`오픈 뒤 ${formatPressedSeconds(result.data.record.pressedSeconds)}`}</span>
+                  <Text type="inherit" hasTabularNumbers>{`오픈 뒤 ${formatPressedSeconds(result.data.record.pressedSeconds)}`}</Text>
                 </MetadataListItem>
               )}
               {result.data.record.lineNumber !== null && (
                 <MetadataListItem label="줄 번호">
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{`${formatLineNumber(result.data.record.lineNumber)}번`}</span>
+                  <Text type="inherit" hasTabularNumbers>{`${formatLineNumber(result.data.record.lineNumber)}번`}</Text>
                 </MetadataListItem>
               )}
               <MetadataListItem label="끝난 시각">{formatDateTime(result.data.record.endedAt)}</MetadataListItem>

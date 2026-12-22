@@ -10,7 +10,7 @@ import { renderWithTheme } from '../../test/renderWithTheme'
 import { SessionContext } from '../session/sessionContext'
 import { RecordTable } from './RecordTable'
 
-// 결과에 남은 누른 시각과 줄 번호(design 4장 "결과 화면의 누른 시각·줄 번호").
+// 결과에 남은 누른 시각과 줄 번호.
 const record = (overrides: Partial<PracticeRecord> = {}): PracticeRecord => ({
   id: 1,
   performanceId: 7,

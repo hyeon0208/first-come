@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-// 공연마다 다른 가짜 포스터의 그림과 색(design 8장). 목록 배너와 포스터 판이 바탕색을 함께 쓴다.
+// 공연마다 다른 가짜 포스터의 그림과 색. 목록 배너와 포스터 판이 바탕색을 함께 쓴다.
 
 export interface PosterColors {
   base: string // 포스터 바탕의 주색. 목록 배너 그라데이션의 시작

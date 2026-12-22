@@ -24,7 +24,7 @@ function NumberCell({ text }: { text: string | null }) {
       </Text>
     )
   }
-  return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{text}</span>
+  return <Text type="inherit" hasTabularNumbers>{text}</Text>
 }
 
 export function RecordTable({ records }: { records: PracticeRecord[] }) {

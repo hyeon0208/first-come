@@ -8,6 +8,7 @@
 
 ## Completed
 
+- [x] T-014 [be·fe·docs] 낡은 문서, 볼 수 없는 문서 참조, 죽은 코드, 디자인 시스템 규칙 위반 정리(리팩터링, 스킬: pmx-run·be-feat·fe-feat) -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: refactor: 컨벤션 정리
 - [x] T-010 [fe] 결제 결과를 기다리는 동안 화면이 시간 종료로 잘못 알리는 문제(버그, 스킬: pmx-plan·pmx-run·fe-feat) -> feature: pay-result-wait -> verify: 최신 pmaster `scripts/verify --root` VERIFIED(커밋 없음) -> commit: fix(fe): 결제 중인 예매를 시간 종료로 잘못 알리던 문제
 - [x] T-009 [be] 선점 기한 안에 시작한 결제의 처리 기한 분리(기능, 스킬: pmx-plan·pmx-run·be-feat) -> feature: payment-deadline -> verify: 최신 pmaster `scripts/verify --root` VERIFIED(커밋 없음) -> commit: feat(be): 결제 처리 기한을 선점 기한과 분리
 - [x] T-001 [docs] 제품 정책 확정(기존 README·기획 문서에서 만든 초안) -> verify: 사람이 `product/PRODUCT.md` 승인 -> commit: feat: 제품 정책

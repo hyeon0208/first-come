@@ -109,7 +109,7 @@ export function SeatMap({
   return (
     <VStack gap={2} height="100%">
       <SeatLegend prices={prices} />
-      {/* 배치도는 남은 높이를 모두 쓴다(design 8장: 머리만 빼고 화면 높이를 채움). */}
+      {/* 배치도는 남은 높이를 모두 쓴다(머리만 빼고 화면 높이를 채움). */}
       <HStack gap={2} align="end" style={{ flex: 1, minHeight: 0 }}>
         <svg
           ref={svgRef}

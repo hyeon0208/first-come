@@ -9,7 +9,7 @@ interface PosterProps {
   venueName: string
 }
 
-// 포스터를 그 포스터의 바탕색을 밝게 푼 판 위에 얹는다(design 8장).
+// 포스터를 그 포스터의 바탕색을 밝게 푼 판 위에 얹는다.
 // 상세: 높이 330px, 모서리 16px. 목록 썸네일: 4:4.4 비율, 모서리 12px.
 export function PosterStage({ variant, ...poster }: PosterProps & { variant: 'detail' | 'thumbnail' }) {
   const { stage } = posterColors(poster.showId)
