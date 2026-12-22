@@ -6,6 +6,8 @@
 
 ## In Progress
 
+- [ ] T-011 [be] 결제 확정과 진행 중 회차 조회가 겹치면 교착으로 409가 나던 문제(버그, 스킬: pmx-run·be-feat) -> feature: current-performance-deadlock -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(be): 진행 중 회차 조회와 회차 종료의 잠금 순서가 반대라 교착하던 문제
+
 ## Completed
 
 - [x] T-010 [fe] 결제 결과를 기다리는 동안 화면이 시간 종료로 잘못 알리는 문제(버그, 스킬: pmx-plan·pmx-run·fe-feat) -> feature: pay-result-wait -> verify: 최신 pmaster `scripts/verify --root` VERIFIED(커밋 없음) -> commit: fix(fe): 결제 중인 예매를 시간 종료로 잘못 알리던 문제
