@@ -60,7 +60,7 @@ class PerformanceWriteService(
     fun startPractice(userId: Long, request: CreatePerformanceRequest): StartPracticeResult {
         showReadService.getSeats(request.showId) // 없는 공연이면 줄에 세우기 전에 거절한다
         val now = LocalDateTime.now(clock)
-        endIfDue(performanceRepository.findByActiveUserIdForUpdate(userId), now)
+        endIfDue(findActiveForUpdate(userId), now)
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
         // 줄에 누가 서 있으면 상한을 셀 필요 없이 맨 뒤다(design L1). 몰릴 때 줄 서기가 잠금 앞에서 한 줄로 기다리지 않게 잠금 전에 본다.
         // 본 직후 줄이 비고 자리가 나도, 다음 입장시키기(5초 안)에 맨 앞이라 차례를 받는다(spec 6장 0번).
@@ -116,6 +116,11 @@ class PerformanceWriteService(
     fun practicingAmong(userIds: Collection<Long>): Set<Long> =
         userIds.filterTo(mutableSetOf()) { performanceRepository.existsByActiveUserId(it) }
 
+    private fun findActiveForUpdate(userId: Long): PerformanceEntity? =
+        performanceRepository.findIdByActiveUserId(userId)
+            ?.let { performanceRepository.findByIdForUpdate(it) }
+            ?.takeIf { it.isActive }
+
     private fun countActive(): Long = performanceRepository.countByStatus(PerformanceStatus.ACTIVE)
 
     // 그 사용자만의 회차를 만든다. 좌석 한 벌을 새로 만들고, 이전에 끝난 회차의 데이터는 지운다.
@@ -152,7 +157,7 @@ class PerformanceWriteService(
     // 사용자의 진행 중 회차. 제한 시간이 지났으면 끝내고 없는 것으로 답한다.
     fun findCurrentPerformance(userId: Long): PerformanceResponse? {
         val now = LocalDateTime.now(clock)
-        val performance = performanceRepository.findByActiveUserIdForUpdate(userId)
+        val performance = findActiveForUpdate(userId)
         endIfDue(performance, now)
         return performance?.takeIf { it.isActive }?.let { PerformanceResponse.of(it, now) }
     }
@@ -234,7 +239,7 @@ class PerformanceWriteService(
 
     // 진행 중인 회차를 중단으로 끝낸다. 진행 중인 회차가 없으면 아무 일도 하지 않는다.
     fun abandon(userId: Long) {
-        val performance = performanceRepository.findByActiveUserIdForUpdate(userId) ?: return
+        val performance = findActiveForUpdate(userId) ?: return
         requireRule(!isPaying(performance.id), PerformanceErrorCode.SEATS_PAYING)
         end(performance, PerformanceResult.ABANDONED, LocalDateTime.now(clock))
     }

@@ -22,10 +22,8 @@ interface JpaPerformanceRepository : JpaRepository<PerformanceEntity, Long> {
     @Query("select p from PerformanceEntity p where p.id = :id")
     fun findByIdForShare(id: Long): PerformanceEntity?
 
-    // 잠그지 않고 먼저 읽으면 그 뒤의 잠금 조회가 옛 상태를 돌려줄 수 있어, 한 번에 잠가 읽는다.
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from PerformanceEntity p where p.activeUserId = :userId")
-    fun findByActiveUserIdForUpdate(userId: Long): PerformanceEntity?
+    @Query("select p.id from PerformanceEntity p where p.activeUserId = :userId")
+    fun findIdByActiveUserId(userId: Long): Long?
 
     @Query("select p.id from PerformanceEntity p where p.status = :status order by p.id")
     fun findIdsByStatus(status: PerformanceStatus): List<Long>
