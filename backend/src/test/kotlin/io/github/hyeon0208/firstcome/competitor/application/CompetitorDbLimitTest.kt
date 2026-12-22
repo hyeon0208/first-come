@@ -6,10 +6,12 @@ import io.github.hyeon0208.firstcome.support.test.MySqlContainerConfiguration
 import io.github.hyeon0208.firstcome.support.test.TestBeanConfiguration
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
-import java.util.concurrent.atomic.AtomicBoolean
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
-import kotlin.concurrent.thread
+import org.awaitility.Awaitility.await
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
@@ -20,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles
     properties = [
         "competitor.enabled=true",
         "competitor.max-concurrent-db-work=2",
+        "competitor.ended-check-interval=1h",
         "booking.open-delay=0s",
         "competitor.press-interval-min=0ms",
         "competitor.press-interval-max=0ms",
@@ -41,27 +44,22 @@ class CompetitorDbLimitTest : BaseSpringTest() {
             val pool = dataSource.unwrap(HikariDataSource::class.java).hikariPoolMXBean
             val paying = AtomicInteger()
             val maxPaying = AtomicInteger()
+            val moreThanLimitPaying = CountDownLatch(3)
             fakePaymentClient.beforeApprove = {
                 maxPaying.accumulateAndGet(paying.incrementAndGet(), ::maxOf)
-                Thread.sleep(1_000)
+                moreThanLimitPaying.countDown()
+                moreThanLimitPaying.await(5, TimeUnit.SECONDS)
                 paying.decrementAndGet()
             }
             val userId = fixture.createUser()
 
             `when`("가상 경쟁자들이 좌석을 잡고 결제까지 가는 동안") {
-                val isSampling = AtomicBoolean(true)
                 var maxActive = 0
-                val sampler = thread {
-                    while (isSampling.get()) {
-                        maxActive = maxOf(maxActive, pool.activeConnections)
-                        Thread.sleep(1)
-                    }
-                }
                 fixture.createPerformance(userId)
-                val deadline = System.currentTimeMillis() + 30_000
-                while (fakePaymentClient.approvedRequests.size < 80 && System.currentTimeMillis() < deadline) Thread.sleep(50)
-                isSampling.set(false)
-                sampler.join()
+                await().atMost(Duration.ofSeconds(30)).pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(1)).until {
+                    maxActive = maxOf(maxActive, pool.activeConnections)
+                    fakePaymentClient.approvedRequests.size >= 80
+                }
 
                 // 풀은 10개다. 상한이 없으면 10개가 모두 찬다.
                 then("쓰는 중인 DB 연결은 상한 2에 회차를 만드는 연결 하나를 더한 3을 넘지 않는다") {

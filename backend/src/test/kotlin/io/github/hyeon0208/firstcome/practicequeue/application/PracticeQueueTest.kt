@@ -275,15 +275,14 @@ abstract class PracticeQueueSpec : BaseSpringTest() {
             lockHeld.await(5, TimeUnit.SECONDS)
 
             `when`("새로 온 사람이 연습 시작을 누르면") {
-                val started = System.nanoTime()
                 val result = runCatching { start(newcomer) }
-                val elapsedMillis = (System.nanoTime() - started) / 1_000_000
+                val lockStillHeld = holder.isAlive
                 release.countDown()
                 holder.join()
 
                 then("잠금을 기다리지 않고 바로 줄 뒤에 선다(spec 6장 0번)") {
                     result.getOrThrow().shouldBeInstanceOf<StartPracticeResult.Queued>().queue.position shouldBe 2
-                    (elapsedMillis < 2_000) shouldBe true
+                    lockStillHeld shouldBe true
                 }
             }
         }
