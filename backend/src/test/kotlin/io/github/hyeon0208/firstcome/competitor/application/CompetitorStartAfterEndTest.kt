@@ -18,12 +18,15 @@ import org.springframework.transaction.support.TransactionTemplate
         "competitor.ended-check-interval=1h",
         "competitor.difficulties.easy.count=30",
         "competitor.difficulties.easy.arrival-window=300ms",
-        "booking.open-delay=1s",
+        "booking.open-delay=1h",
     ],
 )
 class CompetitorStartAfterEndTest : BaseServiceTest() {
     @Autowired
     private lateinit var performanceWriteService: PerformanceWriteService
+
+    @Autowired
+    private lateinit var competitorRunner: CompetitorRunner
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
@@ -46,13 +49,14 @@ class CompetitorStartAfterEndTest : BaseServiceTest() {
         given("회차가 만들어진 직후, 가상 경쟁자를 예약하기 전에 끝난 회차에서") {
             val performanceId = createPerformanceEndedRightAfterCommit(fixture.createUser())
 
-            `when`("가상 경쟁자 30명이 들어올 시각이 지나면") {
-                Thread.sleep(2_500)
+            `when`("가상 경쟁자 30명의 예약이 끝나면") {
+                val pendingArrivals = competitorRunner.pendingArrivalCount()
 
                 then("회차는 중단으로 끝나 있다") {
                     fixture.performanceResult(performanceId) shouldBe "ABANDONED"
                 }
-                then("가상 경쟁자가 한 명도 들어오지 않아 참가자는 사용자 한 명뿐이다") {
+                then("들어올 가상 경쟁자가 한 명도 남지 않아 참가자는 사용자 한 명뿐이다") {
+                    pendingArrivals shouldBe 0
                     fixture.count("performance_participants", performanceId) shouldBe 1L
                 }
             }
