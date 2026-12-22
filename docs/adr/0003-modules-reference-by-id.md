@@ -4,7 +4,7 @@ status: accepted
 
 # 모듈 사이에는 FK와 JOIN을 두지 않고 id로만 참조한다
 
-모듈은 `user`, `show`, `performance`, `reservation`, `competitor`, `record`, `support`다. 엔티티는 JPA 연관관계를 쓰지 않고 다른 엔티티의 id만 가진다. 다른 모듈의 테이블에는 FK를 걸지 않고 JOIN하지 않으며, 다른 모듈의 데이터는 그 모듈의 `application` 패키지를 불러 읽는다. 경계는 Spring Modulith 검증 테스트로 지킨다. 의존은 `competitor → reservation → performance → show, user` 한 방향이고, 반대 방향 알림(회차 종료, 회차 데이터 삭제)은 애플리케이션 이벤트로 보낸다. 이후 단계에서 근거가 나온 모듈을 서비스로 떼어 낼 때 걸림돌을 없애려는 결정이다.
+모듈은 `user`, `show`, `performance`, `reservation`, `competitor`, `record`, `practicequeue`, `support`다. 엔티티는 JPA 연관관계를 쓰지 않고 다른 엔티티의 id만 가진다. 다른 모듈의 테이블에는 FK를 걸지 않고 JOIN하지 않으며, 다른 모듈의 데이터는 그 모듈의 `application` 패키지를 불러 읽는다. 경계는 Spring Modulith 검증 테스트로 지킨다. 의존은 `competitor → reservation → performance → show, user` 한 방향이고, 반대 방향 알림(회차 종료, 회차 데이터 삭제)은 애플리케이션 이벤트로 보낸다. 이후 단계에서 근거가 나온 모듈을 서비스로 떼어 낼 때 걸림돌을 없애려는 결정이다.
 
 ## Considered Options
 
