@@ -62,6 +62,19 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
     private fun takenSeatCount(performanceId: Long): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM performance_seats WHERE performance_id = ? AND status <> 'AVAILABLE'", Int::class.java, performanceId)!!
 
+    private fun awaitJoinsStopped(performanceId: Long): Int {
+        var stableChecks = 0
+        var last = participantCount(performanceId)
+        repeat(100) {
+            Thread.sleep(100)
+            val joined = participantCount(performanceId)
+            stableChecks = if (joined == last) stableChecks + 1 else 0
+            if (stableChecks >= 10) return joined
+            last = joined
+        }
+        error("가상 경쟁자가 10초 안에 멈추지 않았습니다. performanceId=$performanceId")
+    }
+
     // 가상 경쟁자가 모두 결제를 끝낼 때까지 기다린다(잡은 좌석이 모두 예매 완료가 되고 더 늘지 않을 때).
     private fun awaitCompetitorsDone(performanceId: Long) {
         var stableChecks = 0
@@ -190,13 +203,12 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
                     "UPDATE performances SET status = 'ENDED', result = 'SUCCESS', ended_at = NOW(6), active_user_id = NULL WHERE id = ?",
                     performanceId,
                 )
-                // 끝난 회차 확인 간격(1초)과 여유
-                Thread.sleep(1_500)
-                val joinedAfterStop = participantCount(performanceId)
+                val joinedAfterStop = awaitJoinsStopped(performanceId)
                 Thread.sleep(1_500)
 
                 then("DB에서 끝난 것을 보고 남은 가상 경쟁자가 더 들어오지 않는다") {
                     joinedAfterStop shouldBeGreaterThan 1
+                    joinedAfterStop shouldBeLessThan 301
                     participantCount(performanceId) shouldBe joinedAfterStop
                 }
             }
