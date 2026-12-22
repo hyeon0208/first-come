@@ -1,0 +1,16 @@
+{
+  "feature": "competitor-stop-test-flaky",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "waits-until-joins-stop",
+      "description": "재현(구조): 멈춤 확인이 고정 시간 대신 참가자 수가 멈출 때까지 기다리고, 테스트가 통과한다.",
+      "steps": [
+        "다른 서버가 회차를 끝낸 것처럼 DB만 바꾼다.",
+        "참가자 수가 1초 동안 그대로일 때까지 기다린다.",
+        "그 뒤 늘지 않고, 전체 301명보다 적다."
+      ],
+      "verify": "grep -q 'val joinedAfterStop = awaitJoinsStopped' backend/src/test/kotlin/io/github/hyeon0208/firstcome/competitor/application/CompetitorTakesSeatTest.kt && ./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorTakesSeatTest'"
+    }
+  ]
+}
