@@ -1,5 +1,6 @@
 import { Center } from '@astryxdesign/core/Center'
 import { Spinner } from '@astryxdesign/core/Spinner'
+import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useNavigate } from 'react-router'
 import { NicknameForm } from '../features/nickname'
@@ -8,6 +9,7 @@ import { useSession } from '../features/session'
 import { ShowList } from '../features/shows'
 import { api } from '../shared/api/endpoints'
 import { useAsync } from '../shared/hooks/useAsync'
+import { MESSAGES } from '../shared/messages'
 import { PageFrame } from './PageFrame'
 import { expectedShowDate, SHOW_START_TIME } from './usePerformanceDate'
 
@@ -34,12 +36,17 @@ export function HomePage() {
 
 function ShowListPage() {
   const navigate = useNavigate()
+  const showToast = useToast()
   const current = useAsync(api.getCurrentPerformance, [])
   const performance = current.status === 'ready' ? current.data : null
 
   async function restart() {
-    await api.abandonCurrentPerformance()
-    current.reload()
+    try {
+      await api.abandonCurrentPerformance()
+      current.reload()
+    } catch {
+      showToast({ body: MESSAGES.generalError, type: 'error' })
+    }
   }
 
   return (
