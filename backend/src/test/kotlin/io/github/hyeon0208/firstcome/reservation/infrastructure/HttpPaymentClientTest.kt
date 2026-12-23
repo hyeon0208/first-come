@@ -11,6 +11,8 @@ import io.kotest.matchers.string.shouldContain
 import java.net.InetSocketAddress
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.RestClient
@@ -77,14 +79,16 @@ class HttpPaymentClientTest : BehaviorSpec({
     }
 
     given("결제 서버가 응답 대기 시간(0.3초) 안에 답하지 않을 때") {
+        val clientGaveUp = CountDownLatch(1)
         approveHandler = {
-            Thread.sleep(1_000)
+            clientGaveUp.await(10, TimeUnit.SECONDS)
             respond(it, 200, """{"transactionId": "PM-LATE"}""")
         }
 
         `when`("결제를 요청하면") {
             then("기다리다 끊고, 거절이 아닌 예외를 던진다(결과를 모르는 상태)") {
                 shouldThrow<RestClientException> { client.pay(PaymentRequest(reservationId = 9, amount = 1_000)) }
+                clientGaveUp.countDown()
             }
         }
     }

@@ -51,6 +51,8 @@
 - 본보기: `backend/src/test/kotlin/io/github/hyeon0208/firstcome/api/BookingFlowApiTest.kt`
 - 동시성 테스트는 `ConcurrentRunner`로 같은 순간에 요청을 몰아 결과(한 건만 성공 등)를 확인한다.
 - 본보기: `backend/src/test/kotlin/io/github/hyeon0208/firstcome/reservation/application/ReservationSinglePaymentConcurrencyTest.kt`, `backend/src/test/kotlin/io/github/hyeon0208/firstcome/support/test/ConcurrentRunner.kt`
+- 테스트에서 `Thread.sleep`으로 실제 시간을 기다리지 않는다. 느려지고, 실행 환경에 따라 결과가 달라진다. 일어나기를 기다릴 때는 Awaitility로 그 조건을, 스레드 사이의 순서는 `CountDownLatch`로 맞춘다. "더 일어나지 않는다"는 시간을 두고 보지 말고 바로 확인되는 상태(남은 예약 수 등)로 본다. 주기 작업은 간격을 길게 두고 직접 부른다. 실제 시간을 재는 측정(`DifficultyCalibrationTest`)만 예외다.
+- 본보기: `backend/src/test/kotlin/io/github/hyeon0208/firstcome/competitor/application/CompetitorTakesSeatTest.kt`, `backend/src/test/kotlin/io/github/hyeon0208/firstcome/competitor/application/CompetitorDbLimitTest.kt`
 - 스프링 없는 도메인 테스트는 `BehaviorSpec`을 바로 상속한다.
 - 본보기: `backend/src/test/kotlin/io/github/hyeon0208/firstcome/performance/domain/QueueCurveTest.kt`
 - acceptance `verify` 명령은 `./gradlew :backend:test --tests '<패키지 포함 클래스 이름>'`처럼 정확한 이름을 쓴다(루트 Gradle wrapper).

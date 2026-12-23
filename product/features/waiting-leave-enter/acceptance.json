@@ -1,0 +1,16 @@
+{
+  "feature": "waiting-leave-enter",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "late-enter-ignored-while-leaving",
+      "description": "재현: 나가는 중에 온 입장 응답은 버려지고, 회차를 끝낸 뒤 누른 곳으로 간다.",
+      "steps": [
+        "줄에 서는 응답이 오기 전에 로고를 누르고 \"예매 종료하기\"를 누른다.",
+        "회차를 끝내는 응답보다 입장 응답이 먼저 온다.",
+        "좌석 화면으로 가지 않고, 회차가 끝나면 상세로 간다."
+      ],
+      "verify": "cd frontend && npx --no-install vitest run src/pages/waitingPage.test.tsx -t '늦게 온 입장 응답'"
+    }
+  ]
+}
