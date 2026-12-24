@@ -1,3 +1,3 @@
 export { PracticeLineBox } from './PracticeLineBox'
 export { usePracticeLine } from './usePracticeLine'
-export { isInLine, lineProgress, lineView, type LineView } from './lineState'
+export { isInLine, lineView } from './lineState'

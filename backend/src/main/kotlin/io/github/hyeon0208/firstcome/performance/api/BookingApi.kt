@@ -44,7 +44,7 @@ interface BookingApi {
 
     @Operation(
         summary = "좌석 상태",
-        description = "선택 불가 좌석과 내 좌석, 매진 여부. 화면은 들어올 때와 새로고침을 누를 때만 부른다. 매진이고 내 좌석이 없으면 회차가 매진으로 끝난다.",
+        description = "선택 불가 좌석과 내 좌석, 매진 여부. 화면은 들어올 때, 약 3.7초마다, 새로고침을 누를 때 부른다. 매진이면 회차가 매진으로 끝난다.",
     )
     @ApiResponse(responseCode = "200", description = "조회 성공")
     fun getSeatStatuses(userId: Long, performanceId: Long): SeatStatusesResponse

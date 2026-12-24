@@ -19,7 +19,7 @@ export function OrderForm({ nickname, quote, onSubmit }: { nickname: string; quo
   const isAllAgreed = hasAgreedAll(agreed)
 
   return (
-    // 구역마다 1px 구분선, 구역 사이 32px(design 8장).
+    // 구역마다 1px 구분선, 구역 사이 32px.
     <VStack gap={8}>
       <VStack gap={2}>
         <Heading level={2}>{MESSAGES.order.booker}</Heading>

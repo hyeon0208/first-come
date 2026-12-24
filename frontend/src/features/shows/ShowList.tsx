@@ -16,7 +16,7 @@ import { priceRange } from './priceRange'
 
 const GRID = { minWidth: 280, max: 3 } as const
 
-// 목록: 위 배너 3장, "연습할 수 있는 공연" 아래 썸네일 카드 3개(design 8장).
+// 목록: 위 배너 3장, "연습할 수 있는 공연" 아래 썸네일 카드 3개.
 export function ShowList({ showDate, onSelect }: { showDate: string; onSelect: (showId: number) => void }) {
   const shows = useAsync(api.getShows, [])
 

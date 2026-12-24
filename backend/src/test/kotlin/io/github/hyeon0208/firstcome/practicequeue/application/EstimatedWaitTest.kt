@@ -5,7 +5,7 @@ import io.kotest.matchers.shouldBe
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 
-// 예상 대기(design L10): (앞 인원 + 1) × 평균 연습 시간 ÷ 상한(5). 최근 30분에 끝난 회차가 5개보다 적으면 모른다.
+// 예상 대기: (앞 인원 + 1) × 평균 연습 시간 ÷ 상한(5). 최근 30분에 끝난 회차가 5개보다 적으면 모른다.
 class EstimatedWaitTest : BaseServiceTest() {
     @Autowired
     private lateinit var estimatedWait: EstimatedWait

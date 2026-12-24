@@ -18,7 +18,7 @@ export function groupByGrade(seats: Seat[]): GradeGroup[] {
   return [...groups.values()]
 }
 
-// 처음 수량: 등급마다 선점한 좌석 수로 채운다(design 규칙 10. 등급마다 가격 종류가 "일반" 하나라 나눌 것이 없다).
+// 처음 수량: 등급마다 선점한 좌석 수로 채운다(등급마다 가격 종류가 "일반" 하나라 나눌 것이 없다).
 export function filledQuantities(groups: GradeGroup[]): Partial<Record<SeatGrade, number>> {
   return Object.fromEntries(groups.map((group) => [group.grade, group.seats.length]))
 }

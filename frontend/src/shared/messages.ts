@@ -17,7 +17,7 @@ export const MESSAGES = {
     failed: '공연을 불러오지 못했어요.',
   },
   inProgress: '이미 진행 중인 예매가 있습니다.',
-  // 연습 시작 줄(동시 연습 자리가 차면 서는 줄, load-improvement design 6장)
+  // 연습 시작 줄(동시 연습 자리가 차면 서는 줄)
   practiceLine: {
     waitingTitle: '연습 자리가 모두 차서 줄을 섰어요',
     checking: '나의 순서를 확인 중이에요.',

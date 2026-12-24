@@ -172,7 +172,7 @@ class BookingQueueTest : BaseServiceTest() {
             }
         }
 
-        // 결과에 남기는 누른 시각과 줄 번호(design Q9). 대기열 화면이 받은 값과 결과의 값이 같아야 한다.
+        // 결과에 남기는 누른 시각과 줄 번호. 대기열 화면이 받은 값과 결과의 값이 같아야 한다.
         given("어려움 난이도에서 오픈 뒤 0.4204초에 눌러 줄에서 기다리다 예매를 종료했을 때") {
             val userId = fixture.createUser()
             val performanceId = openedPerformance(userId, Difficulty.HARD, Duration.ofNanos(420_400_000))

@@ -1,6 +1,6 @@
 import type { PracticeQueueStatus } from '../../shared/api/types'
 
-// 줄 상자가 보여 줄 상태(design 3장 "상태"). 서버 상태에 "다음 차례"와, 화면 시계로 끝난 차례를 더한다.
+// 줄 상자가 보여 줄 상태. 서버 상태에 "다음 차례"와, 화면 시계로 끝난 차례를 더한다.
 export type LineView =
   | { kind: 'waiting'; position: number; aheadCount: number; initialPosition: number; estimatedWaitSeconds: number | null }
   | { kind: 'next' }

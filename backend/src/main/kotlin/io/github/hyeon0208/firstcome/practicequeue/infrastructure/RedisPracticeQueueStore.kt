@@ -13,7 +13,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.script.RedisScript
 import org.springframework.stereotype.Repository
 
-// 연습 시작 줄의 Redis 구현(spec 6장). MySQL 구현과 하는 일이 같고, 무거운 두 일이 MySQL 밖으로 빠진다:
+// 연습 시작 줄의 Redis 구현. MySQL 구현과 하는 일이 같고, 무거운 두 일이 MySQL 밖으로 빠진다:
 // 순번(MySQL은 앞 인원 COUNT, 여기는 정렬 집합의 ZRANK)과 살아 있다는 신호(MySQL은 행 UPDATE, 여기는 정렬 집합 점수).
 //
 // - waiting: 기다리는 사람. 점수는 줄 선 차례(seq). 순번 = ZRANK + 1

@@ -55,22 +55,22 @@ class PerformanceWriteService(
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    // 연습 시작(spec 6장 "판단 순서"). 차례를 쥐었거나, 자리가 있고 줄이 비었으면 회차를 만든다. 아니면 줄에 세운다.
+    // 연습 시작. 차례를 쥐었거나, 자리가 있고 줄이 비었으면 회차를 만든다. 아니면 줄에 세운다.
     // 상한은 잠금을 잡은 뒤 본다. 그래야 동시에 시작한 요청들이 함께 상한을 넘지 못한다.
     fun startPractice(userId: Long, request: CreatePerformanceRequest): StartPracticeResult {
         showReadService.getSeats(request.showId) // 없는 공연이면 줄에 세우기 전에 거절한다
         val now = LocalDateTime.now(clock)
         endIfDue(findActiveForUpdate(userId), now)
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
-        // 줄에 누가 서 있으면 상한을 셀 필요 없이 맨 뒤다(design L1). 몰릴 때 줄 서기가 잠금 앞에서 한 줄로 기다리지 않게 잠금 전에 본다.
-        // 본 직후 줄이 비고 자리가 나도, 다음 입장시키기(5초 안)에 맨 앞이라 차례를 받는다(spec 6장 0번).
+        // 줄에 누가 서 있으면 상한을 셀 필요 없이 맨 뒤다. 몰릴 때 줄 서기가 잠금 앞에서 한 줄로 기다리지 않게 잠금 전에 본다.
+        // 본 직후 줄이 비고 자리가 나도, 다음 입장시키기(5초 안)에 맨 앞이라 차례를 받는다.
         if (practiceQueue.waitingCount() > 0 && practiceQueue.heldTurn(userId) == null) {
             return StartPracticeResult.Queued(practiceQueue.join(userId, request.showId, request.difficulty))
         }
         performanceCreationLock.acquire()
         // 같은 사용자의 두 요청(두 탭, 두 번 누름)이 잠금 앞에서 기다렸다면, 앞 요청이 만든 회차를 잠금 뒤에 다시 본다.
         requireRule(!performanceRepository.existsByActiveUserId(userId), PerformanceErrorCode.ALREADY_IN_PROGRESS)
-        // 차례는 줄 설 때 고른 공연·난이도로만 쓴다(design L3).
+        // 차례는 줄 설 때 고른 공연·난이도로만 쓴다.
         val turn = practiceQueue.heldTurn(userId)
         val canCreate = turn != null ||
             (
@@ -87,18 +87,11 @@ class PerformanceWriteService(
     // 회차가 확정된 뒤에 줄에서 뺀다. Redis 줄은 이 트랜잭션과 함께 되돌아가지 않으므로, 회차가 확정되지 않으면 차례가 남아 있어야 한다.
     // 빼기가 실패해도 회차는 그대로다. 남은 차례는 30초 뒤 놓침이 되고, 그동안 자리 하나로 세어 상한은 넘지 않는다.
     private fun leaveQueueAfterCommit(userId: Long) {
-        val leave = {
-            runCatching { practiceQueue.remove(userId) }
-                .onFailure { logger.warn("회차를 만든 뒤 연습 시작 줄에서 빼지 못함 userId={}", userId, it) }
-        }
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            leave()
-            return
-        }
         TransactionSynchronizationManager.registerSynchronization(
             object : TransactionSynchronization {
                 override fun afterCommit() {
-                    leave()
+                    runCatching { practiceQueue.remove(userId) }
+                        .onFailure { logger.warn("회차를 만든 뒤 연습 시작 줄에서 빼지 못함 userId={}", userId, it) }
                 }
             },
         )

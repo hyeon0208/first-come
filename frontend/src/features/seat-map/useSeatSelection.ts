@@ -6,7 +6,7 @@ import { MESSAGES } from '../../shared/messages'
 
 // 한 회차에서 한 참가자가 가져갈 수 있는 매수
 export const MAX_SEATS = 4
-// 좌석 상태를 자동으로 다시 받는 간격(규칙 18: 관측 3~4초, 약 3.7초)
+// 좌석 상태를 자동으로 다시 받는 간격(관측 3~4초, 약 3.7초)
 export const SEAT_POLL_MS = 3_700
 
 interface Options {
@@ -18,7 +18,7 @@ interface Options {
   notify: (message: string, type?: 'info' | 'error') => void
   reportError: (error: unknown, fallbackMessage: string) => void
   onSoldOut: () => void
-  // 누른 좌석이 이미 잡혔을 때의 대화상자(규칙 19)
+  // 누른 좌석이 이미 잡혔을 때의 대화상자
   alert: (message: string) => void
   // 좌석 단계(선택 완료 전)에만 좌석 상태를 자동으로 다시 받는다
   isPolling: boolean

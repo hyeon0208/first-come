@@ -38,7 +38,7 @@ class PracticeQueueService(
 
     override fun remove(userId: Long) = available { store.remove(userId) }
 
-    // 내 상태. 조회 자체가 살아 있다는 신호다(design L7).
+    // 내 상태. 조회 자체가 살아 있다는 신호다.
     fun getStatus(userId: Long): PracticeQueueStatus = available {
         store.touch(userId)
         statusOf(userId)
@@ -46,7 +46,7 @@ class PracticeQueueService(
 
     fun leave(userId: Long) = available { store.remove(userId) }
 
-    // 줄 저장소에 닿지 못하면 503으로 답한다(spec 6장). 진행 중인 연습은 줄과 무관하게 계속된다.
+    // 줄 저장소에 닿지 못하면 503으로 답한다. 진행 중인 연습은 줄과 무관하게 계속된다.
     private fun <T> available(block: () -> T): T =
         try {
             block()

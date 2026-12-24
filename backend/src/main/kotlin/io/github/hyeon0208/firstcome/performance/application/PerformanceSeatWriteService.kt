@@ -114,9 +114,6 @@ class PerformanceSeatWriteService(
         performanceSeatRepository.releaseHeld(performanceId, participantNo, LocalDateTime.now(clock))
     }
 
-    fun isPaying(performanceId: Long, participantNo: Int): Boolean =
-        performanceSeatRepository.existsByPerformanceIdAndParticipantNoAndStatus(performanceId, participantNo, PerformanceSeatStatus.PAYING)
-
     // 결제를 부르기 전에 선점 좌석을 결제 중으로 잠근다. 좌석 수만큼 바꾸지 못하면 호출한 쪽이 롤백한다.
     fun startPaying(performanceId: Long, participantNo: Int, seatCount: Int): Boolean =
         performanceSeatRepository.startPaying(performanceId, participantNo, LocalDateTime.now(clock)) == seatCount

@@ -4,7 +4,7 @@ import io.github.hyeon0208.firstcome.performance.Difficulty
 import java.time.Duration
 import java.time.LocalDateTime
 
-// 연습 시작 줄을 담는 곳. MySQL과 Redis 구현을 바꿔 끼운다(spec 6장 "저장소").
+// 연습 시작 줄을 담는 곳. MySQL과 Redis 구현을 바꿔 끼운다.
 // 시각은 저장소의 시계(MySQL은 DB 시각)로 잰다. 서버가 여러 대여도 판정이 같아야 하기 때문이다.
 interface PracticeQueueStore {
     // 줄 맨 뒤에 세운다. 이미 서 있으면(대기·차례) 그대로 둔다. 차례 놓침·빠짐으로 남은 행은 지우고 새로 선다.

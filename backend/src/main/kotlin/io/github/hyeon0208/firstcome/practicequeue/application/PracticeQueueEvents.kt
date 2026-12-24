@@ -13,7 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
-// 차례 알림(SSE, spec Q6). 숨긴 탭은 브라우저가 조회를 1분에 한 번으로 늦춰 30초 차례를 놓치므로 서버가 먼저 알린다.
+// 차례 알림(SSE). 숨긴 탭은 브라우저가 조회를 1분에 한 번으로 늦춰 30초 차례를 놓치므로 서버가 먼저 알린다.
 // 연결은 이 서버의 메모리에만 있다. 서버마다 1초에 한 번 자기에게 붙은 사용자의 차례를 한 번에 조회해 보낸다.
 // 순번·생존 신호는 3초 조회가 맡고, 여기서는 사건 turn 하나만 보낸다.
 @Component

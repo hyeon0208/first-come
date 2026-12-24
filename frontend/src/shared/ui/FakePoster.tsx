@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { designOf } from './posterDesigns'
 
-// 사진을 쓰지 않고 실제 포스터의 정보 배치(머리글 → 큰 제목 → 상징 그림 → 날짜·공연장)를 따라 그린 가짜 포스터(design 8장).
+// 사진을 쓰지 않고 실제 포스터의 정보 배치(머리글 → 큰 제목 → 상징 그림 → 날짜·공연장)를 따라 그린 가짜 포스터.
 // 포스터 글자는 장식이다. 공연 이름은 화면에 따로 있으므로 이름은 aria-label로만 준다.
 export function FakePoster({ showId, title, dateText, venueName }: { showId: number; title: string; dateText: string; venueName: string }) {
   const poster = designOf(showId)

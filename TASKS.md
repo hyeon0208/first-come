@@ -8,6 +8,7 @@
 
 ## Completed
 
+- [x] T-014 [be·fe·docs] 낡은 문서, 볼 수 없는 문서 참조, 죽은 코드, 디자인 시스템 규칙 위반 정리(리팩터링, 스킬: pmx-run·be-feat·fe-feat) -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: refactor: 컨벤션 정리
 - [x] T-013 [be] 시작 전에 끝난 회차에도 가상 경쟁자가 들어오던 문제(버그, 스킬: pmx-run·be-feat) -> feature: competitor-start-guard -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(be): 시작 전에 끝난 회차에도 가상 경쟁자가 들어오던 문제
 - [x] T-011 [be] 결제 확정과 진행 중 회차 조회가 겹치면 교착으로 409가 나던 문제(버그, 스킬: pmx-run·be-feat) -> feature: current-performance-deadlock -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: fix(be): 진행 중 회차 조회와 회차 종료의 잠금 순서가 반대라 교착하던 문제
 - [x] T-012 [be] 회차 좌석 1,008행이 INSERT 1,008문장으로 나가던 문제(버그, 스킬: pmx-run·be-feat) -> feature: seat-batch-insert -> verify: `scripts/verify` VERIFIED, judge VERIFIED, PR CI verify 통과 -> commit: perf(be): 회차 좌석 1,008행을 INSERT 한 문장으로 보내도록 수정

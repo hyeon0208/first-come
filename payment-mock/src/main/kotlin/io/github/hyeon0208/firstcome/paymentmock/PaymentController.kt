@@ -17,7 +17,7 @@ class PaymentController(
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    // 승인. 1~3초 뒤 항상 성공한다. 같은 주문 번호로 다시 오면 같은 승인 번호를 돌려준다.
+    // 승인. 1~3초 뒤 성공한다. 이미 취소된 주문이면 거절한다. 같은 주문 번호로 다시 오면 같은 승인 번호를 돌려준다.
     @PostMapping("/payments")
     fun approve(@RequestBody request: ApproveRequest): ResponseEntity<Any> {
         val mode = faultSettings.mode

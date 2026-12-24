@@ -9,7 +9,7 @@ import kotlin.math.ceil
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
-// 예상 대기(design L10): (내 앞 인원 + 1) × 평균 연습 시간 ÷ 상한.
+// 예상 대기: (내 앞 인원 + 1) × 평균 연습 시간 ÷ 상한.
 // 평균 연습 시간은 최근 30분에 끝난 회차의 "만든 순간 → 끝난 순간"이다. 기록은 오픈부터 재므로 오픈까지의 시간을 더한다.
 // 조회마다 구하지 않고 서버마다 10초에 한 번 구해 둔다(서버끼리 몇 초 다를 수 있다).
 @Component

@@ -15,7 +15,7 @@ const MINUS = 'Decrement R석 일반 수량'
 
 const SEATS = [seat(1, 'R', 132_000), seat(2, 'R', 132_000), seat(400, 'S', 99_000)]
 
-describe('PricePanel (design 화면 6)', () => {
+describe('PricePanel', () => {
   it('기본: 들어오면 수량이 선점한 좌석의 등급별 수로 채워져 있고 +는 꺼지고 −는 켜진다', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithTheme(<PricePanel seats={SEATS} onBack={vi.fn()} onSubmit={onSubmit} />)
