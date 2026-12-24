@@ -199,4 +199,21 @@ describe('대기열 화면', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/shows/1'))
     expect(abandon).toHaveBeenCalledOnce()
   })
+
+  it('줄에 서는 응답을 기다리다 "예매 종료하기"를 누르면, 늦게 온 입장 응답은 버리고 상세로 간다', async () => {
+    let respondEnter!: (state: QueueState) => void
+    let finishAbandon!: () => void
+    vi.spyOn(api, 'enter').mockReturnValue(new Promise((resolve) => (respondEnter = resolve)))
+    vi.spyOn(api, 'abandonCurrentPerformance').mockReturnValue(new Promise((resolve) => (finishAbandon = () => resolve(undefined))))
+    const router = renderWaiting()
+    await waitFor(() => expect(api.getShow).toHaveBeenCalled())
+
+    await userEvent.click(screen.getByRole('button', { name: '예매 종료하기' }))
+    await userEvent.click(within(await findOpenDialog()).getByRole('button', { name: '예매 종료하기' }))
+    await act(async () => respondEnter(entered))
+    expect(router.state.location.pathname).toBe('/practice/7/waiting')
+
+    await act(async () => finishAbandon())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/shows/1'))
+  })
 })

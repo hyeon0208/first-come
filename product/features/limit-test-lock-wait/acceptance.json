@@ -1,0 +1,16 @@
+{
+  "feature": "limit-test-lock-wait",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "limit-test-independent-of-lock-wait",
+      "description": "재현(구조): 상한 테스트가 잠금 대기 3초에 걸리지 않는 설정으로 돌고 통과한다.",
+      "steps": [
+        "이 테스트의 잠금 대기를 30초로 둔다.",
+        "20명이 동시에 시작한다.",
+        "상한 5개만 만들어지고 나머지 15명은 줄에 선다."
+      ],
+      "verify": "grep -q 'innodb_lock_wait_timeout = 30' backend/src/test/kotlin/io/github/hyeon0208/firstcome/performance/application/PerformanceLimitConcurrencyTest.kt && ./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.performance.application.PerformanceLimitConcurrencyTest'"
+    }
+  ]
+}

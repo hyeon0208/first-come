@@ -37,6 +37,8 @@ spring:
     hikari:
       # 좌석을 범위로 UPDATE하는 문장이 인덱스 빈 구간을 잠가 교착하지 않도록 READ COMMITTED로 실행한다.
       transaction-isolation: TRANSACTION_READ_COMMITTED
+      data-source-properties:
+        rewriteBatchedStatements: true
 
 server:
   # 내려갈 때 새 요청은 받지 않고 처리 중인 요청은 끝낸다.

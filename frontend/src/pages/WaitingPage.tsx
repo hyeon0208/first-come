@@ -94,11 +94,11 @@ export function WaitingPage() {
     const join = async () => {
       try {
         const state = await api.enter(runId)
-        if (cancelled) return
+        if (cancelled || leaving.current) return
         setIsRejoined(markJoined(runId))
         apply(state)
       } catch (error) {
-        if (cancelled || endIfOver(error)) return
+        if (cancelled || leaving.current || endIfOver(error)) return
         if (isApiError(error, 'NOT_OPEN_YET')) {
           // 화면 시계가 서버보다 빨랐다. 알리고 상세의 카운트다운으로 돌아간다.
           showToast({ body: MESSAGES.notOpenYet })

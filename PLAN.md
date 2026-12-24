@@ -32,7 +32,7 @@ pmaster 기준과 다른 점. 고칠 항목은 사람이 고르고, 고친 것�
 
 - `CLAUDE.md`의 4줄이 `AGENTS.md`와 같다(연결 뒤 `@AGENTS.md`로 두 번 읽힘).
 - 테스트 수 비교에 들어가지 않는 테스트 파일 2개(예: `frontend/e2e/booking.spec.ts`).
-- 보호 경로가 되는 기존 파일 8개(agent가 고치지 못함): `.github/workflows/ci.yml`, `frontend/eslint.config.js`, `scripts/backup-db.sh`, `scripts/check-compose.sh`, `scripts/check-k8s-failover.sh`, `scripts/check-no-traces.sh`, `scripts/check-payment-timeout.sh`, `scripts/check-redis-down.sh`.
+- 보호 경로가 되는 기존 파일 7개(agent가 고치지 못함): `.github/workflows/ci.yml`, `frontend/eslint.config.js`, `scripts/backup-db.sh`, `scripts/check-compose.sh`, `scripts/check-k8s-failover.sh`, `scripts/check-payment-timeout.sh`, `scripts/check-redis-down.sh`.
 - 아키텍처 검사는 pmaster의 Konsist(`src/test/kotlin/**/architecture/`, 보호 경로) 대신 Spring Modulith `ModularityTest.kt`(모듈 경계·순환 의존)다. 이 파일은 보호 경로가 아니다(adopt 분석이 폴더 이름으로만 찾아 처음에 "없다"로 잘못 적었다, 2026-12-04 레퍼런스 작성 때 고침).
 - 프론트 eslint 경계 규칙(`eslint.rules.*`)이 없다.
 - API 계약 검사(`check:api`, OpenAPI → 프론트 타입)가 없다.

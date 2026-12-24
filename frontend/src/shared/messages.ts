@@ -9,6 +9,9 @@ export const MESSAGES = {
     invalid: '닉네임은 2~12자로 입력해 주세요.',
     failed: '시작하지 못했어요. 잠시 후 다시 시도해 주세요.',
   },
+  session: {
+    failed: '접속 정보를 불러오지 못했어요.',
+  },
   shows: {
     empty: '지금 연습할 수 있는 공연이 없어요.',
     failed: '공연을 불러오지 못했어요.',
