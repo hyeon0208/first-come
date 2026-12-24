@@ -1,0 +1,16 @@
+{
+  "feature": "competitor-start-guard",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "no-competitor-after-end",
+      "description": "가상 경쟁자를 예약하기 전에 끝난 회차에는 가상 경쟁자가 한 명도 들어오지 않는다.",
+      "steps": [
+        "회차를 만든 트랜잭션이 커밋된 직후, 가상 경쟁자 예약보다 먼저 다른 트랜잭션이 회차를 끝낸다.",
+        "주기 확인은 1시간으로 늘려 끈 것과 같게 한다.",
+        "들어오기로 예약된 가상 경쟁자가 0명이고 참가자는 사용자 한 명뿐이다."
+      ],
+      "verify": "./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.competitor.application.CompetitorStartAfterEndTest'"
+    }
+  ]
+}

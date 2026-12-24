@@ -67,7 +67,7 @@ class CompetitorRunner(
             run.add(scheduler.schedule({ workers.execute { act(run, plan) } }, delayMillis, TimeUnit.MILLISECONDS))
         }
         // 예약을 거는 사이 회차가 이미 끝났을 수 있다(종료 알림이 먼저 지나간 경우). 그러면 여기서 멈춘다.
-        if (performanceReadService.findPerformance(event.performanceId)?.active != true) {
+        if (performanceReadService.findNotActiveIds(listOf(event.performanceId)).isNotEmpty()) {
             runs.remove(event.performanceId)?.stop()
             return
         }

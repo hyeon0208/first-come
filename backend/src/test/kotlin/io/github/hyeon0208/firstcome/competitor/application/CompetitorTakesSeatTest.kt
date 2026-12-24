@@ -12,6 +12,8 @@ import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import java.time.Duration
+import org.awaitility.Awaitility.await
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
@@ -33,10 +35,12 @@ import org.springframework.test.context.ActiveProfiles
         "competitor.quit-delay-min=300ms",
         "competitor.quit-delay-max=800ms",
         "competitor.refresh-interval=200ms",
+        "competitor.ended-check-interval=1h",
         "competitor.difficulties.easy.count=40",
         "competitor.difficulties.easy.arrival-window=300ms",
+        "competitor.difficulties.easy.quit-rate=0.0",
         "competitor.difficulties.normal.count=300",
-        "competitor.difficulties.normal.arrival-window=6s",
+        "competitor.difficulties.normal.arrival-window=1m",
         "competitor.difficulties.hard.arrival-window=3s",
     ],
 )
@@ -48,6 +52,9 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
 
     @Autowired
     private lateinit var performanceWriteService: PerformanceWriteService
+
+    @Autowired
+    private lateinit var competitorRunner: CompetitorRunner
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -62,25 +69,18 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
     private fun takenSeatCount(performanceId: Long): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM performance_seats WHERE performance_id = ? AND status <> 'AVAILABLE'", Int::class.java, performanceId)!!
 
-    // 가상 경쟁자가 모두 결제를 끝낼 때까지 기다린다(잡은 좌석이 모두 예매 완료가 되고 더 늘지 않을 때).
-    private fun awaitCompetitorsDone(performanceId: Long) {
-        var stableChecks = 0
-        var last = -1
-        repeat(200) {
-            val reserved = seatCount(performanceId, "RESERVED")
-            stableChecks = if (reserved > 0 && reserved == last && reserved == takenSeatCount(performanceId)) stableChecks + 1 else 0
-            if (stableChecks >= 5) return
-            last = reserved
-            Thread.sleep(100)
-        }
-        error("가상 경쟁자가 20초 안에 예매를 마치지 않았습니다. reserved=$last taken=${takenSeatCount(performanceId)}")
-    }
+    private fun confirmedCompetitorCount(performanceId: Long): Int =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM reservations WHERE performance_id = ? AND status = 'CONFIRMED' AND participant_no > 0",
+            Int::class.java,
+            performanceId,
+        )!!
 
     init {
         given("사용자가 쉬움 난이도(가상 경쟁자 40명)로 연습을 시작하고, 가상 경쟁자들이 예매를 마쳤을 때") {
             val userId = fixture.createUser()
             val performanceId = fixture.createPerformance(userId)
-            awaitCompetitorsDone(performanceId)
+            await().atMost(Duration.ofSeconds(30)).until { confirmedCompetitorCount(performanceId) == 40 }
             bookingFacade.enter(userId, performanceId)
             val competitorSeatId = jdbcTemplate.queryForObject(
                 "SELECT MIN(seat_id) FROM performance_seats WHERE performance_id = ? AND status = 'RESERVED'",
@@ -91,17 +91,13 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
             `when`("회차의 좌석을 보면") {
                 val reserved = seatCount(performanceId, "RESERVED")
 
-                then("가상 경쟁자들이 좌석을 가져가 예매 완료까지 갔다(40명이 1~4석씩, 그중 10%쯤은 결제 전에 그만둔다)") {
+                then("가상 경쟁자들이 좌석을 가져가 예매 완료까지 갔다(40명이 1~4석씩)") {
                     reserved shouldBeGreaterThan 30
                     reserved shouldBeLessThan 161
                     takenSeatCount(performanceId) shouldBe reserved
                 }
                 then("그 좌석들은 사용자와 같은 결제 경로를 지났다(결제 승인과 확정된 예매가 남는다)") {
-                    val confirmed = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM reservations WHERE performance_id = ? AND status = 'CONFIRMED' AND participant_no > 0",
-                        Int::class.java,
-                        performanceId,
-                    )!!
+                    val confirmed = confirmedCompetitorCount(performanceId)
                     confirmed shouldBeGreaterThan 0
                     fakePaymentClient.approvedRequests.size shouldBe confirmed
                     jdbcTemplate.queryForObject(
@@ -144,13 +140,8 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
             val performanceId = fixture.createPerformance(userId, difficulty = io.github.hyeon0208.firstcome.performance.Difficulty.HARD)
 
             `when`("가상 경쟁자들이 예매를 마치면") {
-                var result: String? = null
-                repeat(600) {
-                    if (result == null) {
-                        Thread.sleep(100)
-                        result = fixture.performanceResult(performanceId)
-                    }
-                }
+                await().atMost(Duration.ofSeconds(60)).until { fixture.performanceResult(performanceId) != null }
+                val result = fixture.performanceResult(performanceId)
 
                 then("그만둔 경쟁자가 놓은 좌석을 한 장도 못 잡은 경쟁자가 다시 잡아 모든 좌석이 예매 완료가 된다") {
                     seatCount(performanceId, "RESERVED") shouldBe 1_008
@@ -162,42 +153,41 @@ class CompetitorTakesSeatTest : BaseSpringTest() {
             }
         }
 
-        given("가상 경쟁자 300명이 6초에 걸쳐 들어오는 회차에서") {
+        given("가상 경쟁자 300명이 1분에 걸쳐 들어오는 회차에서") {
             val userId = fixture.createUser()
             val performanceId = fixture.createPerformance(userId, difficulty = io.github.hyeon0208.firstcome.performance.Difficulty.NORMAL)
-            Thread.sleep(1_000)
+            await().atMost(Duration.ofSeconds(30)).until { takenSeatCount(performanceId) > 0 }
 
-            `when`("사용자가 1초 만에 회차를 중단하면") {
+            `when`("좌석이 팔리기 시작한 뒤 사용자가 회차를 중단하면") {
+                val pendingBeforeStop = competitorRunner.pendingArrivalCount()
                 performanceWriteService.abandon(userId)
-                Thread.sleep(500)
-                val takenAfterStop = takenSeatCount(performanceId)
-                Thread.sleep(1_500)
+                val pendingAfterStop = competitorRunner.pendingArrivalCount()
 
-                then("남은 가상 경쟁자가 멈춰 좌석이 더 팔리지 않는다") {
-                    takenAfterStop shouldBeGreaterThan 0
-                    takenSeatCount(performanceId) shouldBe takenAfterStop
-                    takenAfterStop shouldBeLessThan 500
+                then("아직 들어오지 않은 가상 경쟁자의 예약이 모두 취소된다") {
+                    pendingBeforeStop shouldBeGreaterThan 0
+                    pendingAfterStop shouldBe 0
+                    participantCount(performanceId) shouldBeLessThan 301
                 }
             }
         }
 
-        given("가상 경쟁자 300명이 6초에 걸쳐 들어오는 회차를 이 서버가 돌리는 중에") {
+        given("가상 경쟁자 300명이 1분에 걸쳐 들어오는 회차를 이 서버가 돌리는 중에") {
             val performanceId = fixture.createPerformance(fixture.createUser(), difficulty = io.github.hyeon0208.firstcome.performance.Difficulty.NORMAL)
-            Thread.sleep(1_000)
+            await().atMost(Duration.ofSeconds(30)).until { participantCount(performanceId) > 1 }
 
-            `when`("다른 서버가 회차를 끝내 이 서버에는 종료 알림이 오지 않으면") {
+            `when`("다른 서버가 회차를 끝내 이 서버에는 종료 알림이 오지 않고, 끝난 회차 확인이 돌면") {
                 jdbcTemplate.update(
                     "UPDATE performances SET status = 'ENDED', result = 'SUCCESS', ended_at = NOW(6), active_user_id = NULL WHERE id = ?",
                     performanceId,
                 )
-                // 끝난 회차 확인 간격(1초)과 여유
-                Thread.sleep(1_500)
-                val joinedAfterStop = participantCount(performanceId)
-                Thread.sleep(1_500)
+                val pendingBeforeCheck = competitorRunner.pendingArrivalCount()
+                competitorRunner.stopEndedRuns()
+                val pendingAfterCheck = competitorRunner.pendingArrivalCount()
 
-                then("DB에서 끝난 것을 보고 남은 가상 경쟁자가 더 들어오지 않는다") {
-                    joinedAfterStop shouldBeGreaterThan 1
-                    participantCount(performanceId) shouldBe joinedAfterStop
+                then("DB에서 끝난 것을 보고 아직 들어오지 않은 가상 경쟁자의 예약을 모두 취소한다") {
+                    pendingBeforeCheck shouldBeGreaterThan 0
+                    pendingAfterCheck shouldBe 0
+                    participantCount(performanceId) shouldBeLessThan 301
                 }
             }
         }

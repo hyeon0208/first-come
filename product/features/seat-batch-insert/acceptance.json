@@ -1,0 +1,15 @@
+{
+  "feature": "seat-batch-insert",
+  "kind": "bug",
+  "items": [
+    {
+      "id": "single-insert-statement",
+      "description": "회차 좌석 1,008행을 넣을 때 MySQL이 받는 INSERT는 한 문장이다.",
+      "steps": [
+        "같은 연결에서 넣기 전후의 Com_insert를 비교한다.",
+        "차이가 1이고 좌석 1,008행이 모두 들어가 있다."
+      ],
+      "verify": "./gradlew :backend:test --no-daemon --tests 'io.github.hyeon0208.firstcome.performance.infrastructure.PerformanceSeatJdbcRepositoryTest'"
+    }
+  ]
+}
